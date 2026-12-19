@@ -74,7 +74,7 @@ public class MainApp extends Application {
         UiTheme.styleRoot(root);
         root.setLeft(buildSidebar());
         root.setTop(buildTopBar());
-        root.setCenter(buildDashboardView());
+        root.setCenter(buildLoadingView());
 
         Scene scene = new Scene(root, 1280, 760);
         stage.setTitle("YCinema Management System");
@@ -111,11 +111,32 @@ public class MainApp extends Application {
                 } catch (Exception ignored) {}
             }
             Platform.runLater(() -> {
-                if (ok && "Dashboard".equals(pageTitle.getText())) {
-                    switchView(navDash, "Dashboard", buildDashboardView());
-                }
+                switchView(navDash, "Dashboard", buildDashboardView());
             });
         });
+    }
+
+    // Simple loading view while connecting to Supabase
+    private Node buildLoadingView() {
+        VBox box = new VBox(14);
+        box.setAlignment(Pos.CENTER);
+        box.setPadding(new Insets(40));
+        try {
+            ImageView logo = new ImageView(new Image(getClass().getResourceAsStream("/images/logo.png")));
+            logo.setFitWidth(72);
+            logo.setFitHeight(72);
+            logo.setSmooth(true);
+            box.getChildren().add(logo);
+        } catch (Exception ignored) {}
+        Label title = new Label("YCinema");
+        title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #2E2424;");
+        ProgressIndicator pi = new ProgressIndicator();
+        pi.setPrefSize(38, 38);
+        pi.setStyle("-fx-progress-color: #7A2E37;");
+        Label msg = new Label("Loading cinema data...");
+        msg.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 13px;");
+        box.getChildren().addAll(title, pi, msg);
+        return box;
     }
 
     private void showToast(String msg) {

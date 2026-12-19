@@ -27,7 +27,7 @@ public class BookingDAO {
                 + "LEFT JOIN public.screening s ON s.screening_id = t.screening_id "
                 + "LEFT JOIN public.movie m ON m.movie_id = s.movie_id "
                 + "LEFT JOIN public.seat se ON se.seat_id = t.seat_id "
-                + "ORDER BY b.booking_id DESC";
+                + "ORDER BY b.booking_id ASC";
         Connection c = DBConnection.getConnection();
         try (Statement st = c.createStatement();
              ResultSet rs = st.executeQuery(sql)) {
@@ -183,11 +183,12 @@ public class BookingDAO {
         }
     }
 
-    public void cancelTicket(long bookingId) throws SQLException {
+    public void setTicketStatus(long bookingId, boolean active) throws SQLException {
         Connection c = DBConnection.getConnection();
         try (PreparedStatement ps = c.prepareStatement(
-                "UPDATE public.ticket SET status = false WHERE booking_id = ?")) {
-            ps.setLong(1, bookingId);
+                "UPDATE public.ticket SET status = ? WHERE booking_id = ?")) {
+            ps.setBoolean(1, active);
+            ps.setLong(2, bookingId);
             ps.executeUpdate();
         }
     }

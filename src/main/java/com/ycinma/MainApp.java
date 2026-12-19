@@ -76,8 +76,11 @@ public class MainApp extends Application {
         root.setTop(buildTopBar());
         root.setCenter(buildDashboardView());
 
-        Scene scene = new Scene(root, 1260, 780);
+        Scene scene = new Scene(root, 1280, 760);
         stage.setTitle("YCinema Management System");
+        stage.setMinWidth(1020);
+        stage.setMinHeight(640);
+        stage.setMaximized(true);
         stage.setScene(scene);
         stage.show();
 
@@ -136,8 +139,9 @@ public class MainApp extends Application {
         brand.setPadding(new Insets(0, 0, 14, 4));
         try {
             ImageView logo = new ImageView(new Image(getClass().getResourceAsStream("/images/logo.png")));
-            logo.setFitWidth(40);
-            logo.setFitHeight(40);
+            logo.setFitWidth(46);
+            logo.setFitHeight(46);
+            logo.setSmooth(true);
             brand.getChildren().add(logo);
         } catch (Exception ignored) {}
 
@@ -967,25 +971,27 @@ public class MainApp extends Application {
             });
         });
 
-        Button btnCancelTicket = new Button("Cancel Ticket");
-        UiTheme.styleLight(btnCancelTicket);
-        Tooltip.install(btnCancelTicket, new Tooltip("Mark ticket as Cancelled and free its seat"));
-        btnCancelTicket.setOnAction(e -> {
+        Button btnToggleStatus = new Button("Activate / Cancel");
+        UiTheme.styleLight(btnToggleStatus);
+        Tooltip.install(btnToggleStatus, new Tooltip("Toggle ticket status between Active and Cancelled"));
+        btnToggleStatus.setOnAction(e -> {
             Booking sel = table.getSelectionModel().getSelectedItem();
             if (sel == null) {
-                showAlert("Select Booking", "Select a booking row to cancel its ticket.");
+                showAlert("Select Booking", "Select a booking row to toggle its ticket status.");
                 return;
             }
-            if (!confirmAction("Cancel Ticket", "Cancel ticket(s) for Booking #" + sel.getBookingId() + " and free the seat?")) return;
+            boolean newActive = !sel.isActive();
+            String verb = newActive ? "Activate" : "Cancel";
+            if (!confirmAction(verb + " Ticket", verb + " ticket(s) for Booking #" + sel.getBookingId() + "?")) return;
             runBg(() -> {
                 try {
-                    bookingDAO.cancelTicket(sel.getBookingId());
+                    bookingDAO.setTicketStatus(sel.getBookingId(), newActive);
                     cacheBookings = bookingDAO.getAll();
                     Platform.runLater(() -> {
                         filterBookings(table, tfSearch.getText());
                         refreshSeats.run();
                     });
-                    showToast("Ticket cancelled & seat freed!");
+                    showToast(newActive ? "Ticket activated!" : "Ticket cancelled & seat freed!");
                 } catch (Exception ex) {
                     Platform.runLater(() -> showAlert("Error", ex.getMessage()));
                 }
@@ -1017,7 +1023,7 @@ public class MainApp extends Application {
         row1.setAlignment(Pos.CENTER_LEFT);
         HBox row2 = new HBox(10, cbSnack, spQty, btnAddSnack, btnClearSnack, lblCart);
         row2.setAlignment(Pos.CENTER_LEFT);
-        HBox row3 = new HBox(8, lblSeat, lblTotal, btnBook, btnTicket, btnInvoice, btnCancelTicket, btnDel, tfSearch);
+        HBox row3 = new HBox(8, lblSeat, lblTotal, btnBook, btnTicket, btnInvoice, btnToggleStatus, btnDel, tfSearch);
         row3.setAlignment(Pos.CENTER_LEFT);
 
         Label screenDir = new Label("          [  CINEMA SCREEN  ↑  ]");
@@ -1301,10 +1307,13 @@ public class MainApp extends Application {
         table.setItems(FXCollections.observableArrayList(cacheSnacks));
 
         TextField tfSearch = field("Search snack...");
-        tfSearch.setPrefWidth(220);
+        tfSearch.setPrefWidth(260);
         TextField tfName = field("Snack Name");
+        tfName.setPrefWidth(220);
         TextField tfCat = field("Category");
+        tfCat.setPrefWidth(140);
         TextField tfPrice = field("Price ($)");
+        tfPrice.setPrefWidth(100);
 
         tfSearch.setOnKeyReleased(e -> {
             String q = tfSearch.getText().trim().toLowerCase();

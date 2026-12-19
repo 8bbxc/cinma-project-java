@@ -1223,6 +1223,7 @@ public class MainApp extends Application {
         seatGrid.setVgap(6);
         seatGrid.setPadding(new Insets(6));
 
+        // Loads real seats from public.seat for the selected screening's hall (exact sync with Halls & Seats!)
         Runnable refreshSeats = () -> {
             Screening sc = cbScreening.getValue();
             Platform.runLater(() -> {
@@ -1233,38 +1234,86 @@ public class MainApp extends Application {
             if (sc == null) return;
             runBg(() -> {
                 Set<String> booked = new HashSet<>();
+                List<long[]> dbSeats = new ArrayList<>();
+                List<String> dbCls = new ArrayList<>();
                 try {
                     booked = bookingDAO.getBookedSeatLabels(sc.getScreeningId());
+                    java.sql.Connection conn = DBConnection.getConnection();
+                    String sql = "SELECT seat_row_alphabet, seat_column_number, COALESCE(seat_class, 'S') "
+                            + "FROM public.seat WHERE hall_id = ? ORDER BY seat_row_alphabet, seat_column_number";
+                    try (java.sql.PreparedStatement ps = conn.prepareStatement(sql)) {
+                        ps.setLong(1, sc.getHallId());
+                        try (java.sql.ResultSet rs = ps.executeQuery()) {
+                            while (rs.next()) {
+                                dbSeats.add(new long[]{rs.getLong(1), rs.getLong(2)});
+                                dbCls.add(rs.getString(3).trim());
+                            }
+                        }
+                    }
                 } catch (Exception ignored) {}
+
+                // If hall has no seats yet in DB, show default A1..D8 Standard seats
+                if (dbSeats.isEmpty()) {
+                    for (int r = 1; r <= 4; r++) {
+                        for (int c = 1; c <= 8; c++) {
+                            dbSeats.add(new long[]{r, c});
+                            dbCls.add("S");
+                        }
+                    }
+                }
+
                 Set<String> finalBooked = booked;
                 Platform.runLater(() -> {
                     seatGrid.getChildren().clear();
-                    String[] rows = {"A", "B", "C", "D"};
-                    for (int r = 0; r < rows.length; r++) {
-                        final int rowNum = r + 1;
-                        for (int c = 1; c <= 8; c++) {
-                            final int colNum = c;
-                            String label = rows[r] + c;
+                    Map<Long, List<long[]>> byRow = new TreeMap<>();
+                    Map<String, String> clsMap = new HashMap<>();
+                    for (int i = 0; i < dbSeats.size(); i++) {
+                        long[] s = dbSeats.get(i);
+                        byRow.computeIfAbsent(s[0], k -> new ArrayList<>()).add(s);
+                        clsMap.put(s[0] + ":" + s[1], dbCls.get(i));
+                    }
+                    int rIdx = 0;
+                    for (Map.Entry<Long, List<long[]>> entry : byRow.entrySet()) {
+                        long rowNum = entry.getKey();
+                        String rLet = (rowNum >= 1 && rowNum <= 26) ? String.valueOf((char) ('A' + rowNum - 1)) : String.valueOf(rowNum);
+                        Label rLbl = new Label("Row " + rLet);
+                        rLbl.setStyle("-fx-font-weight: bold; -fx-text-fill: #6B5E58; -fx-padding: 0 6 0 0;");
+                        seatGrid.add(rLbl, 0, rIdx);
+                        entry.getValue().sort(Comparator.comparingLong(a -> a[1]));
+                        int cIdx = 1;
+                        for (long[] s : entry.getValue()) {
+                            int colNum = (int) s[1];
+                            String label = rLet + colNum;
+                            String cls = clsMap.getOrDefault(rowNum + ":" + colNum, "S");
                             Button sb = new Button(label);
-                            sb.setPrefSize(48, 28);
+                            sb.setPrefSize(52, 30);
+                            String normalStyle = "B".equals(cls)
+                                    ? "-fx-background-color: #7A2E37; -fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;"
+                                    : ("A".equals(cls)
+                                    ? "-fx-background-color: #E7C98F; -fx-text-fill: #2E2424; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;"
+                                    : "-fx-background-color: #EDE6DC; -fx-text-fill: #2E2424; -fx-background-radius: 6; -fx-cursor: hand;");
+                            String selectedStyle = "-fx-background-color: #2E6F40; -fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;";
                             if (finalBooked.contains(label)) {
                                 sb.setDisable(true);
-                                sb.setStyle("-fx-background-color: #B8ABA0; -fx-text-fill: #FFFFFF; -fx-background-radius: 5;");
+                                sb.setStyle("-fx-background-color: #B8ABA0; -fx-text-fill: #FFFFFF; -fx-background-radius: 6;");
+                                Tooltip.install(sb, new Tooltip(label + " (Booked)"));
                             } else {
-                                sb.setStyle("-fx-background-color: #EDE6DC; -fx-text-fill: #2E2424; -fx-background-radius: 5; -fx-cursor: hand;");
+                                sb.setStyle(normalStyle);
+                                Tooltip.install(sb, new Tooltip(label + " | Class " + cls + ("B".equals(cls) ? " (VIP)" : ("A".equals(cls) ? " (Premium)" : " (Standard)"))));
                                 sb.setOnAction(ev -> {
                                     if (selectedSeats.containsKey(label)) {
                                         selectedSeats.remove(label);
-                                        sb.setStyle("-fx-background-color: #EDE6DC; -fx-text-fill: #2E2424; -fx-background-radius: 5; -fx-cursor: hand;");
+                                        sb.setStyle(normalStyle);
                                     } else {
-                                        selectedSeats.put(label, new int[]{rowNum, colNum});
-                                        sb.setStyle("-fx-background-color: " + UiTheme.BURGUNDY + "; -fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-background-radius: 5; -fx-cursor: hand;");
+                                        selectedSeats.put(label, new int[]{(int) rowNum, colNum});
+                                        sb.setStyle(selectedStyle);
                                     }
                                     recalc.run();
                                 });
                             }
-                            seatGrid.add(sb, c - 1, r);
+                            seatGrid.add(sb, cIdx++, rIdx);
                         }
+                        rIdx++;
                     }
                 });
             });
@@ -1477,12 +1526,18 @@ public class MainApp extends Application {
         HBox row3 = new HBox(8, lblSeat, lblTotal, btnBook, btnTicket, btnInvoice, btnToggleStatus, btnDel, tfSearch);
         row3.setAlignment(Pos.CENTER_LEFT);
 
-        Label screenDir = new Label("          [  CINEMA SCREEN  ↑  ]");
-        screenDir.setStyle("-fx-background-color: #2E2424; -fx-text-fill: #C9A15C; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 4 14 4 14; -fx-background-radius: 6;");
+        Label screenDir = new Label("SCREEN");
+        screenDir.setMaxWidth(480);
+        screenDir.setAlignment(Pos.CENTER);
+        screenDir.setStyle("-fx-background-color: #2E2424; -fx-text-fill: #C9A15C; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 5 0 5 0; -fx-background-radius: 14 14 4 4;");
 
-        VBox seatCard = wrapCard(new VBox(6,
-                new HBox(12, new Label("Hall Seat Map (Click one or more available seats)"), screenDir),
-                seatGrid));
+        Label mapLegend = new Label("Cream = S (Standard)   •   Gold = A (Premium)   •   Burgundy = B (VIP)   •   Green = Selected   •   Gray = Booked");
+        mapLegend.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 11px;");
+
+        VBox seatWrap = new VBox(6, screenDir, mapLegend, seatGrid);
+        seatWrap.setAlignment(Pos.CENTER);
+
+        VBox seatCard = wrapCard(seatWrap);
         VBox.setVgrow(table, Priority.ALWAYS);
         box.getChildren().addAll(
                 helpNote("1) Pick Customer & Screening.  2) Click seats (age check applies automatically).  3) Add snacks & discount, then Confirm Booking."),

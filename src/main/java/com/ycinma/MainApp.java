@@ -40,7 +40,7 @@ public class MainApp extends Application {
     private Label toastLabel;
     private Button activeNav;
 
-    private Button navDash, navMovies, navScreenings, navBookings, navCustomers, navClerks, navSnacks, navReports;
+    private Button navDash, navMovies, navScreenings, navHalls, navBookings, navCustomers, navClerks, navSnacks, navReports;
 
     private final MovieDAO movieDAO = new MovieDAO();
     private final CustomerDAO customerDAO = new CustomerDAO();
@@ -156,6 +156,7 @@ public class MainApp extends Application {
         navDash = navButton("Dashboard", () -> switchView(navDash, "Dashboard", buildDashboardView()));
         navMovies = navButton("Movies", () -> switchView(navMovies, "Movies", buildMoviesView()));
         navScreenings = navButton("Screenings", () -> switchView(navScreenings, "Screenings", buildScreeningsView()));
+        navHalls = navButton("Halls & Seats", () -> switchView(navHalls, "Halls & Seats", buildHallsView()));
         navBookings = navButton("Bookings & Seats", () -> switchView(navBookings, "Bookings & Seats", buildBookingsView()));
         navCustomers = navButton("Customers", () -> switchView(navCustomers, "Customers", buildCustomersView()));
         navClerks = navButton("Clerks", () -> switchView(navClerks, "Clerks", buildClerksView()));
@@ -163,7 +164,7 @@ public class MainApp extends Application {
         navReports = navButton("Reports (PDF)", () -> switchView(navReports, "Reports & Printing", buildReportsView()));
 
         setActive(navDash);
-        box.getChildren().addAll(brand, navDash, navMovies, navScreenings, navBookings,
+        box.getChildren().addAll(brand, navDash, navMovies, navScreenings, navHalls, navBookings,
                 navCustomers, navClerks, navSnacks, navReports);
         return box;
     }
@@ -695,6 +696,136 @@ public class MainApp extends Application {
         HBox form = new HBox(8, cbMovie, cbHall, cbFormat, tfPrice, tfStart, tfEnd, btnAdd, btnUpdate, btnDel, btnHalls);
         VBox.setVgrow(table, Priority.ALWAYS);
         box.getChildren().addAll(form, table);
+        return box;
+    }
+
+    // Halls & Seats overview view
+    private Node buildHallsView() {
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(20));
+
+        TableView<String[]> hallTable = new TableView<>();
+        UiTheme.styleTable(hallTable);
+        hallTable.setPrefHeight(220);
+
+        String[] headers = {"Hall ID", "Total Capacity", "Scheduled Shows", "Seat Records (DB)"};
+        int[] widths = {100, 140, 150, 150};
+        for (int i = 0; i < headers.length; i++) {
+            final int idx = i;
+            TableColumn<String[], String> c = new TableColumn<>(headers[i]);
+            c.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue()[idx]));
+            c.setPrefWidth(widths[i]);
+            hallTable.getColumns().add(c);
+        }
+
+        TableView<String[]> seatTable = new TableView<>();
+        UiTheme.styleTable(seatTable);
+        String[] sHeaders = {"Seat ID", "Hall ID", "Row", "Column", "Class"};
+        for (int i = 0; i < sHeaders.length; i++) {
+            final int idx = i;
+            TableColumn<String[], String> c = new TableColumn<>(sHeaders[i]);
+            c.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue()[idx]));
+            c.setPrefWidth(100);
+            seatTable.getColumns().add(c);
+        }
+
+        Label lblSeats = new Label("Seats in Selected Hall (click a hall above)");
+        lblSeats.setStyle("-fx-font-weight: bold; -fx-text-fill: #2E2424;");
+
+        Runnable loadHallsData = () -> runBg(() -> {
+            List<String[]> rows = new ArrayList<>();
+            try {
+                java.sql.Connection conn = DBConnection.getConnection();
+                String sql = "SELECT h.hall_id, h.hall_total_seats, "
+                        + "(SELECT COUNT(*) FROM public.screening s WHERE s.hall_id = h.hall_id) AS shows, "
+                        + "(SELECT COUNT(*) FROM public.seat se WHERE se.hall_id = h.hall_id) AS seats "
+                        + "FROM public.hall h ORDER BY h.hall_id";
+                try (java.sql.Statement st = conn.createStatement();
+                     java.sql.ResultSet rs = st.executeQuery(sql)) {
+                    while (rs.next()) {
+                        rows.add(new String[]{
+                                String.valueOf(rs.getLong(1)),
+                                rs.getLong(2) + " seats",
+                                rs.getLong(3) + " show(s)",
+                                rs.getLong(4) + " seat(s)"
+                        });
+                    }
+                }
+            } catch (Exception ignored) {}
+            Platform.runLater(() -> hallTable.setItems(FXCollections.observableArrayList(rows)));
+        });
+
+        hallTable.getSelectionModel().selectedItemProperty().addListener((o, ov, sel) -> {
+            if (sel == null) return;
+            long hid = Long.parseLong(sel[0]);
+            lblSeats.setText("Registered Seats in Hall " + hid);
+            runBg(() -> {
+                List<String[]> sRows = new ArrayList<>();
+                try {
+                    java.sql.Connection conn = DBConnection.getConnection();
+                    String sql = "SELECT seat_id, hall_id, seat_row_alphabet, seat_column_number, COALESCE(seat_class, 'S') "
+                            + "FROM public.seat WHERE hall_id = ? ORDER BY seat_row_alphabet, seat_column_number";
+                    try (java.sql.PreparedStatement ps = conn.prepareStatement(sql)) {
+                        ps.setLong(1, hid);
+                        try (java.sql.ResultSet rs = ps.executeQuery()) {
+                            while (rs.next()) {
+                                long r = rs.getLong(3);
+                                String rowLetter = (r >= 1 && r <= 26) ? String.valueOf((char) ('A' + r - 1)) : String.valueOf(r);
+                                sRows.add(new String[]{
+                                        String.valueOf(rs.getLong(1)),
+                                        "Hall " + rs.getLong(2),
+                                        rowLetter,
+                                        String.valueOf(rs.getLong(4)),
+                                        rs.getString(5).trim()
+                                });
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
+                Platform.runLater(() -> seatTable.setItems(FXCollections.observableArrayList(sRows)));
+            });
+        });
+
+        TextField tfCap = field("Capacity (160)");
+        tfCap.setPrefWidth(130);
+        tfCap.setText("160");
+        Button btnAddHall = new Button("+ Add Hall");
+        UiTheme.stylePrimary(btnAddHall);
+        btnAddHall.setOnAction(e -> {
+            try {
+                long cap = Long.parseLong(tfCap.getText().trim());
+                if (cap <= 0) { showAlert("Validation", "Capacity must be positive."); return; }
+                runBg(() -> {
+                    try {
+                        java.sql.Connection conn = DBConnection.getConnection();
+                        long nextHall = 100;
+                        try (java.sql.Statement st = conn.createStatement();
+                             java.sql.ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(hall_id), 0) + 50 FROM public.hall")) {
+                            if (rs.next()) nextHall = rs.getLong(1);
+                        }
+                        try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                                "INSERT INTO public.hall (hall_id, hall_total_seats) VALUES (?, ?)")) {
+                            ps.setLong(1, nextHall);
+                            ps.setLong(2, cap);
+                            ps.executeUpdate();
+                        }
+                        cacheHalls = screeningDAO.getHallIds();
+                        loadHallsData.run();
+                        showToast("Added Hall " + nextHall + "!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Enter a valid numeric capacity.");
+            }
+        });
+
+        loadHallsData.run();
+        HBox topBar = new HBox(10, new Label("Cinema Halls & Capacity:"), tfCap, btnAddHall);
+        topBar.setAlignment(Pos.CENTER_LEFT);
+        VBox.setVgrow(seatTable, Priority.ALWAYS);
+        box.getChildren().addAll(topBar, hallTable, lblSeats, seatTable);
         return box;
     }
 

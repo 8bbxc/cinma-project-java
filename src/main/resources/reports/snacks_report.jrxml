@@ -3,7 +3,7 @@
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
               xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
               name="snacks_report" pageWidth="595" pageHeight="842" columnWidth="555"
-              leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+              leftMargin="20" rightMargin="20" topMargin="25" bottomMargin="25">
     <queryString language="SQL">
         <![CDATA[SELECT snack_id, snack_name, catigory, price FROM public.snack ORDER BY snack_id]]>
     </queryString>
@@ -18,32 +18,40 @@
         <variableExpression><![CDATA[$F{price}]]></variableExpression>
     </variable>
     <title>
-        <band height="65">
-            <rectangle><reportElement x="0" y="0" width="555" height="55" backcolor="#2E2424"/></rectangle>
-            <staticText><reportElement x="15" y="14" width="420" height="28" forecolor="#C9A15C"/><textElement><font size="18" isBold="true"/></textElement><text><![CDATA[YCinema - Snacks Menu & Pricing Report]]></text></staticText>
+        <band height="56">
+            <staticText><reportElement x="0" y="0" width="380" height="24"/><textElement><font size="16" isBold="true"/></textElement><text><![CDATA[YCinema - Snacks Menu & Pricing]]></text></staticText>
+            <staticText><reportElement x="0" y="26" width="300" height="16" forecolor="#555555"/><textElement><font size="10"/></textElement><text><![CDATA[Cinema Concession Stand Price List]]></text></staticText>
+            <textField pattern="yyyy-MM-dd HH:mm"><reportElement x="415" y="4" width="140" height="16" forecolor="#555555"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression></textField>
+            <line><reportElement x="0" y="48" width="555" height="1"/></line>
         </band>
     </title>
     <columnHeader>
-        <band height="28">
-            <rectangle><reportElement x="0" y="0" width="555" height="26" backcolor="#EDE6DC"/></rectangle>
-            <staticText><reportElement x="8" y="5" width="70" height="18"/><textElement><font isBold="true"/></textElement><text><![CDATA[ID]]></text></staticText>
-            <staticText><reportElement x="85" y="5" width="220" height="18"/><textElement><font isBold="true"/></textElement><text><![CDATA[Snack Name]]></text></staticText>
-            <staticText><reportElement x="315" y="5" width="130" height="18"/><textElement><font isBold="true"/></textElement><text><![CDATA[Category]]></text></staticText>
-            <staticText><reportElement x="455" y="5" width="90" height="18"/><textElement><font isBold="true"/></textElement><text><![CDATA[Price ($)]]></text></staticText>
+        <band height="24">
+            <staticText><reportElement x="0" y="4" width="60" height="16"/><textElement><font size="10" isBold="true"/></textElement><text><![CDATA[ID]]></text></staticText>
+            <staticText><reportElement x="70" y="4" width="230" height="16"/><textElement><font size="10" isBold="true"/></textElement><text><![CDATA[Snack Name]]></text></staticText>
+            <staticText><reportElement x="310" y="4" width="140" height="16"/><textElement><font size="10" isBold="true"/></textElement><text><![CDATA[Category]]></text></staticText>
+            <staticText><reportElement x="460" y="4" width="95" height="16"/><textElement textAlignment="Right"><font size="10" isBold="true"/></textElement><text><![CDATA[Price ($)]]></text></staticText>
+            <line><reportElement x="0" y="22" width="555" height="1" forecolor="#999999"/></line>
         </band>
     </columnHeader>
     <detail>
-        <band height="22">
-            <textField><reportElement x="8" y="2" width="70" height="18"/><textFieldExpression><![CDATA[$F{snack_id}]]></textFieldExpression></textField>
-            <textField><reportElement x="85" y="2" width="220" height="18"/><textFieldExpression><![CDATA[$F{snack_name}]]></textFieldExpression></textField>
-            <textField><reportElement x="315" y="2" width="130" height="18"/><textFieldExpression><![CDATA[$F{catigory}]]></textFieldExpression></textField>
-            <textField pattern="$#,##0.00"><reportElement x="455" y="2" width="90" height="18"/><textFieldExpression><![CDATA[$F{price}]]></textFieldExpression></textField>
+        <band height="20">
+            <textField><reportElement x="0" y="2" width="60" height="16"/><textFieldExpression><![CDATA[$F{snack_id}]]></textFieldExpression></textField>
+            <textField><reportElement x="70" y="2" width="230" height="16"/><textFieldExpression><![CDATA[$F{snack_name}]]></textFieldExpression></textField>
+            <textField><reportElement x="310" y="2" width="140" height="16"/><textFieldExpression><![CDATA[$F{catigory}]]></textFieldExpression></textField>
+            <textField pattern="$#,##0.00"><reportElement x="460" y="2" width="95" height="16"/><textElement textAlignment="Right"/><textFieldExpression><![CDATA[$F{price}]]></textFieldExpression></textField>
         </band>
     </detail>
+    <pageFooter>
+        <band height="22">
+            <textField><reportElement x="435" y="4" width="120" height="14" forecolor="#666666"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA["Page " + $V{PAGE_NUMBER}]]></textFieldExpression></textField>
+        </band>
+    </pageFooter>
     <summary>
-        <band height="40">
-            <textField><reportElement x="8" y="10" width="200" height="18"/><textElement><font isBold="true"/></textElement><textFieldExpression><![CDATA["Total Items: " + $V{SNACK_COUNT}]]></textFieldExpression></textField>
-            <textField pattern="Average Price: $#,##0.00"><reportElement x="280" y="10" width="250" height="18"/><textElement><font isBold="true"/></textElement><textFieldExpression><![CDATA[$V{AVG_PRICE}]]></textFieldExpression></textField>
+        <band height="36">
+            <line><reportElement x="0" y="4" width="555" height="1"/></line>
+            <textField><reportElement x="0" y="10" width="200" height="18"/><textElement><font size="11" isBold="true"/></textElement><textFieldExpression><![CDATA["Total Items: " + $V{SNACK_COUNT}]]></textFieldExpression></textField>
+            <textField pattern="Average Price: $#,##0.00"><reportElement x="285" y="10" width="270" height="18"/><textElement textAlignment="Right"><font size="11" isBold="true"/></textElement><textFieldExpression><![CDATA[$V{AVG_PRICE}]]></textFieldExpression></textField>
         </band>
     </summary>
 </jasperReport>

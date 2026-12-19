@@ -571,32 +571,83 @@ public class MainApp extends Application {
         });
     }
 
-    // Screenings view
+    // Screenings view (with Movie Title & Add/Delete)
     private Node buildScreeningsView() {
         VBox box = new VBox(12);
         box.setPadding(new Insets(20));
 
         TableView<Screening> table = new TableView<>();
         table.getColumns().addAll(
-                col("ID", "screeningId", 70),
-                col("Movie ID", "movieId", 90),
-                col("Hall ID", "hallId", 90),
-                col("Price ($)", "ticketPrice", 100),
-                col("Type", "screeningType", 120),
-                col("Resolution", "screeningResolution", 110),
-                col("Start", "startTime", 110),
-                col("End", "endTime", 110)
+                col("ID", "screeningId", 55),
+                col("Movie", "movieTitle", 200),
+                col("Hall", "hallId", 65),
+                col("Price ($)", "ticketPrice", 85),
+                col("Format", "screeningType", 100),
+                col("Res", "screeningResolution", 75),
+                col("Start", "startTime", 90),
+                col("End", "endTime", 90)
         );
+        loadScreeningsAsync(table);
+
+        TextField tfMovieId = field("Movie ID");
+        TextField tfHallId = field("Hall ID");
+        TextField tfPrice = field("Price ($)");
+        TextField tfType = field("2D / IMAX 3D");
+        TextField tfStart = field("18:00");
+        TextField tfEnd = field("20:30");
+
+        Button btnAdd = new Button("Add Screening");
+        btnAdd.getStyleClass().add("btn-primary");
+        btnAdd.setOnAction(e -> {
+            try {
+                long mId = Long.parseLong(tfMovieId.getText().trim());
+                long hId = Long.parseLong(tfHallId.getText().trim());
+                double pr = Double.parseDouble(tfPrice.getText().trim());
+                java.time.LocalTime st = java.time.LocalTime.parse(tfStart.getText().trim());
+                java.time.LocalTime en = java.time.LocalTime.parse(tfEnd.getText().trim());
+                String tp = tfType.getText().trim().isEmpty() ? "2D" : tfType.getText().trim();
+                runBg(() -> {
+                    try {
+                        screeningDAO.insert(mId, hId, pr, tp, 4096, st, en);
+                        loadScreeningsAsync(table);
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Screening Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Check IDs, price, and time format (HH:MM).");
+            }
+        });
+
+        Button btnDel = new Button("Delete");
+        btnDel.getStyleClass().add("btn-danger");
+        btnDel.setOnAction(e -> {
+            Screening sel = table.getSelectionModel().getSelectedItem();
+            if (sel != null) {
+                runBg(() -> {
+                    try {
+                        screeningDAO.delete(sel.getScreeningId());
+                        loadScreeningsAsync(table);
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            }
+        });
+
+        HBox form = new HBox(8, tfMovieId, tfHallId, tfPrice, tfType, tfStart, tfEnd, btnAdd, btnDel);
+        VBox.setVgrow(table, Priority.ALWAYS);
+        box.getChildren().addAll(form, table);
+        return box;
+    }
+
+    private void loadScreeningsAsync(TableView<Screening> table) {
         runBg(() -> {
             try {
                 List<Screening> list = screeningDAO.getAll();
                 Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(list)));
             } catch (Exception ignored) {}
         });
-
-        VBox.setVgrow(table, Priority.ALWAYS);
-        box.getChildren().add(table);
-        return box;
     }
 
     // Clerks view

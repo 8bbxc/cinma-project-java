@@ -3,7 +3,7 @@
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
               xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
               name="movies_report" pageWidth="595" pageHeight="842" columnWidth="555"
-              leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+              leftMargin="20" rightMargin="20" topMargin="25" bottomMargin="25">
     <queryString language="SQL">
         <![CDATA[SELECT movie_id, title, catigory, director, language, release_year, average_rating
                  FROM public.movie ORDER BY movie_id]]>
@@ -22,44 +22,44 @@
         <variableExpression><![CDATA[$F{movie_id}]]></variableExpression>
     </variable>
     <title>
-        <band height="65">
-            <rectangle>
-                <reportElement x="0" y="0" width="555" height="55" backcolor="#7A2E37"/>
-            </rectangle>
-            <staticText>
-                <reportElement x="15" y="14" width="420" height="28" forecolor="#F4EFE8"/>
-                <textElement><font size="18" isBold="true"/></textElement>
-                <text><![CDATA[YCinema - Movies Catalog Report]]></text>
-            </staticText>
+        <band height="56">
+            <staticText><reportElement x="0" y="0" width="380" height="24"/><textElement><font size="16" isBold="true"/></textElement><text><![CDATA[YCinema - Movies Catalog Report]]></text></staticText>
+            <staticText><reportElement x="0" y="26" width="300" height="16" forecolor="#555555"/><textElement><font size="10"/></textElement><text><![CDATA[Current Movies & Ratings Summary]]></text></staticText>
+            <textField pattern="yyyy-MM-dd HH:mm"><reportElement x="415" y="4" width="140" height="16" forecolor="#555555"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression></textField>
+            <line><reportElement x="0" y="48" width="555" height="1"/></line>
         </band>
     </title>
     <columnHeader>
-        <band height="28">
-            <rectangle>
-                <reportElement x="0" y="0" width="555" height="26" backcolor="#EDE6DC"/>
-            </rectangle>
-            <staticText><reportElement x="5" y="5" width="40" height="18"/><textElement><font isBold="true"/></textElement><text><![CDATA[ID]]></text></staticText>
-            <staticText><reportElement x="50" y="5" width="150" height="18"/><textElement><font isBold="true"/></textElement><text><![CDATA[Title]]></text></staticText>
-            <staticText><reportElement x="205" y="5" width="80" height="18"/><textElement><font isBold="true"/></textElement><text><![CDATA[Category]]></text></staticText>
-            <staticText><reportElement x="290" y="5" width="120" height="18"/><textElement><font isBold="true"/></textElement><text><![CDATA[Director]]></text></staticText>
-            <staticText><reportElement x="415" y="5" width="60" height="18"/><textElement><font isBold="true"/></textElement><text><![CDATA[Year]]></text></staticText>
-            <staticText><reportElement x="480" y="5" width="70" height="18"/><textElement><font isBold="true"/></textElement><text><![CDATA[Rating]]></text></staticText>
+        <band height="24">
+            <staticText><reportElement x="0" y="4" width="35" height="16"/><textElement><font size="10" isBold="true"/></textElement><text><![CDATA[ID]]></text></staticText>
+            <staticText><reportElement x="40" y="4" width="160" height="16"/><textElement><font size="10" isBold="true"/></textElement><text><![CDATA[Title]]></text></staticText>
+            <staticText><reportElement x="205" y="4" width="80" height="16"/><textElement><font size="10" isBold="true"/></textElement><text><![CDATA[Category]]></text></staticText>
+            <staticText><reportElement x="290" y="4" width="125" height="16"/><textElement><font size="10" isBold="true"/></textElement><text><![CDATA[Director]]></text></staticText>
+            <staticText><reportElement x="420" y="4" width="60" height="16"/><textElement textAlignment="Center"><font size="10" isBold="true"/></textElement><text><![CDATA[Year]]></text></staticText>
+            <staticText><reportElement x="485" y="4" width="70" height="16"/><textElement textAlignment="Right"><font size="10" isBold="true"/></textElement><text><![CDATA[Rating]]></text></staticText>
+            <line><reportElement x="0" y="22" width="555" height="1" forecolor="#999999"/></line>
         </band>
     </columnHeader>
     <detail>
-        <band height="22">
-            <textField><reportElement x="5" y="2" width="40" height="18"/><textFieldExpression><![CDATA[$F{movie_id}]]></textFieldExpression></textField>
-            <textField><reportElement x="50" y="2" width="150" height="18"/><textFieldExpression><![CDATA[$F{title}]]></textFieldExpression></textField>
-            <textField isBlankWhenNull="true"><reportElement x="205" y="2" width="80" height="18"/><textFieldExpression><![CDATA[$F{catigory}]]></textFieldExpression></textField>
-            <textField><reportElement x="290" y="2" width="120" height="18"/><textFieldExpression><![CDATA[$F{director}]]></textFieldExpression></textField>
-            <textField isBlankWhenNull="true"><reportElement x="415" y="2" width="60" height="18"/><textFieldExpression><![CDATA[$F{release_year}]]></textFieldExpression></textField>
-            <textField pattern="#0.0" isBlankWhenNull="true"><reportElement x="480" y="2" width="70" height="18"/><textFieldExpression><![CDATA[$F{average_rating}]]></textFieldExpression></textField>
+        <band height="20">
+            <textField><reportElement x="0" y="2" width="35" height="16"/><textFieldExpression><![CDATA[$F{movie_id}]]></textFieldExpression></textField>
+            <textField><reportElement x="40" y="2" width="160" height="16"/><textFieldExpression><![CDATA[$F{title}]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="205" y="2" width="80" height="16"/><textFieldExpression><![CDATA[$F{catigory}]]></textFieldExpression></textField>
+            <textField><reportElement x="290" y="2" width="125" height="16"/><textFieldExpression><![CDATA[$F{director}]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="420" y="2" width="60" height="16"/><textElement textAlignment="Center"/><textFieldExpression><![CDATA[$F{release_year}]]></textFieldExpression></textField>
+            <textField pattern="#0.0" isBlankWhenNull="true"><reportElement x="485" y="2" width="70" height="16"/><textElement textAlignment="Right"/><textFieldExpression><![CDATA[$F{average_rating}]]></textFieldExpression></textField>
         </band>
     </detail>
+    <pageFooter>
+        <band height="22">
+            <textField><reportElement x="435" y="4" width="120" height="14" forecolor="#666666"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA["Page " + $V{PAGE_NUMBER}]]></textFieldExpression></textField>
+        </band>
+    </pageFooter>
     <summary>
-        <band height="40">
-            <textField><reportElement x="5" y="10" width="220" height="18"/><textElement><font isBold="true"/></textElement><textFieldExpression><![CDATA["Total Movies: " + $V{MOVIE_COUNT}]]></textFieldExpression></textField>
-            <textField pattern="Average Rating: #0.00"><reportElement x="280" y="10" width="240" height="18"/><textElement><font isBold="true"/></textElement><textFieldExpression><![CDATA[$V{AVG_RATING}]]></textFieldExpression></textField>
+        <band height="36">
+            <line><reportElement x="0" y="4" width="555" height="1"/></line>
+            <textField><reportElement x="0" y="10" width="220" height="18"/><textElement><font size="11" isBold="true"/></textElement><textFieldExpression><![CDATA["Total Movies: " + $V{MOVIE_COUNT}]]></textFieldExpression></textField>
+            <textField pattern="Average Rating: #0.00"><reportElement x="285" y="10" width="270" height="18"/><textElement textAlignment="Right"><font size="11" isBold="true"/></textElement><textFieldExpression><![CDATA[$V{AVG_RATING}]]></textFieldExpression></textField>
         </band>
     </summary>
 </jasperReport>

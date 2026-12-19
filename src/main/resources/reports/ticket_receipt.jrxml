@@ -26,20 +26,22 @@
     <field name="hall_id" class="java.lang.Long"/>
     <field name="start_time" class="java.sql.Time"/>
     <title>
-        <band height="55">
-            <rectangle><reportElement x="0" y="0" width="380" height="48" backcolor="#2E2424"/></rectangle>
-            <staticText><reportElement x="14" y="10" width="350" height="28" forecolor="#C9A15C"/><textElement><font size="16" isBold="true"/></textElement><text><![CDATA[YCinema - Official Cinema Ticket]]></text></staticText>
+        <band height="44">
+            <staticText><reportElement x="0" y="0" width="380" height="22"/><textElement textAlignment="Center"><font size="15" isBold="true"/></textElement><text><![CDATA[YCINEMA - ADMIT ONE]]></text></staticText>
+            <staticText><reportElement x="0" y="22" width="380" height="14" forecolor="#555555"/><textElement textAlignment="Center"><font size="9"/></textElement><text><![CDATA[Official Cinema Ticket Receipt]]></text></staticText>
+            <line><reportElement x="0" y="40" width="380" height="1"/></line>
         </band>
     </title>
     <detail>
-        <band height="210">
-            <rectangle><reportElement x="0" y="6" width="380" height="196" backcolor="#F4EFE8"/></rectangle>
-            <textField><reportElement x="16" y="18" width="340" height="22"/><textElement><font size="13" isBold="true"/></textElement><textFieldExpression><![CDATA["Movie: " + $F{movie_title}]]></textFieldExpression></textField>
-            <textField><reportElement x="16" y="48" width="340" height="18"/><textFieldExpression><![CDATA["Booking ID: #" + $F{booking_id} + "   |   Ticket ID: " + ($F{ticket_id} == null ? "-" : $F{ticket_id})]]></textFieldExpression></textField>
-            <textField><reportElement x="16" y="74" width="340" height="18"/><textFieldExpression><![CDATA["Customer: " + $F{customer_name}]]></textFieldExpression></textField>
-            <textField><reportElement x="16" y="100" width="340" height="18"/><textFieldExpression><![CDATA["Hall: " + ($F{hall_id} == null ? "Main Hall" : $F{hall_id}) + "   |   Start: " + ($F{start_time} == null ? "-" : $F{start_time})]]></textFieldExpression></textField>
-            <textField pattern="Total Paid: $#,##0.00"><reportElement x="16" y="132" width="340" height="22"/><textElement><font size="13" isBold="true"/></textElement><textFieldExpression><![CDATA[$F{total_price}]]></textFieldExpression></textField>
-            <textField isBlankWhenNull="true"><reportElement x="16" y="164" width="340" height="18"/><textFieldExpression><![CDATA["Issued: " + $F{timestamp}]]></textFieldExpression></textField>
+        <band height="205">
+            <rectangle><reportElement x="0" y="6" width="380" height="190" mode="Transparent"/><graphicElement><pen lineWidth="1.0" lineStyle="Dashed" lineColor="#666666"/></graphicElement></rectangle>
+            <textField><reportElement x="16" y="18" width="348" height="22"/><textElement><font size="13" isBold="true"/></textElement><textFieldExpression><![CDATA[$F{movie_title}]]></textFieldExpression></textField>
+            <textField><reportElement x="16" y="48" width="348" height="18"/><textFieldExpression><![CDATA["Booking #: " + $F{booking_id} + "    |    Ticket #: " + ($F{ticket_id} == null ? "-" : $F{ticket_id})]]></textFieldExpression></textField>
+            <textField><reportElement x="16" y="74" width="348" height="18"/><textFieldExpression><![CDATA["Customer: " + $F{customer_name}]]></textFieldExpression></textField>
+            <textField><reportElement x="16" y="100" width="348" height="18"/><textFieldExpression><![CDATA["Hall: " + ($F{hall_id} == null ? "Main Hall" : $F{hall_id}) + "    |    Showtime: " + ($F{start_time} == null ? "-" : $F{start_time})]]></textFieldExpression></textField>
+            <line><reportElement x="16" y="128" width="348" height="1" forecolor="#CCCCCC"/></line>
+            <textField pattern="Total Paid: $#,##0.00"><reportElement x="16" y="138" width="348" height="20"/><textElement><font size="12" isBold="true"/></textElement><textFieldExpression><![CDATA[$F{total_price}]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="16" y="166" width="348" height="16" forecolor="#555555"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA["Issued: " + $F{timestamp}]]></textFieldExpression></textField>
         </band>
     </detail>
 </jasperReport>

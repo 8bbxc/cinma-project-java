@@ -6,6 +6,7 @@ import java.time.LocalTime;
 public class Screening {
     private long screeningId;
     private long movieId;
+    private String movieTitle;
     private long hallId;
     private double ticketPrice;
     private String screeningType;
@@ -15,10 +16,11 @@ public class Screening {
 
     public Screening() {}
 
-    public Screening(long screeningId, long movieId, long hallId, double ticketPrice,
+    public Screening(long screeningId, long movieId, String movieTitle, long hallId, double ticketPrice,
                      String screeningType, long screeningResolution, LocalTime startTime, LocalTime endTime) {
         this.screeningId = screeningId;
         this.movieId = movieId;
+        this.movieTitle = movieTitle;
         this.hallId = hallId;
         this.ticketPrice = ticketPrice;
         this.screeningType = screeningType;
@@ -31,6 +33,8 @@ public class Screening {
     public void setScreeningId(long screeningId) { this.screeningId = screeningId; }
     public long getMovieId() { return movieId; }
     public void setMovieId(long movieId) { this.movieId = movieId; }
+    public String getMovieTitle() { return movieTitle; }
+    public void setMovieTitle(String movieTitle) { this.movieTitle = movieTitle; }
     public long getHallId() { return hallId; }
     public void setHallId(long hallId) { this.hallId = hallId; }
     public double getTicketPrice() { return ticketPrice; }

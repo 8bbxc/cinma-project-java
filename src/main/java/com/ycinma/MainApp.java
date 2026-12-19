@@ -771,12 +771,14 @@ public class MainApp extends Application {
                             while (rs.next()) {
                                 long r = rs.getLong(3);
                                 String rowLetter = (r >= 1 && r <= 26) ? String.valueOf((char) ('A' + r - 1)) : String.valueOf(r);
+                                String cls = rs.getString(5).trim();
+                                String clsText = "A".equals(cls) ? "A (Premium)" : ("B".equals(cls) ? "B (VIP)" : "S (Standard)");
                                 sRows.add(new String[]{
                                         String.valueOf(rs.getLong(1)),
                                         "Hall " + rs.getLong(2),
                                         rowLetter,
                                         String.valueOf(rs.getLong(4)),
-                                        rs.getString(5).trim()
+                                        clsText
                                 });
                             }
                         }
@@ -889,17 +891,69 @@ public class MainApp extends Application {
             });
         });
 
-        // Seat class editor
-        ComboBox<String> cbSeatClass = combo(90);
-        cbSeatClass.setItems(FXCollections.observableArrayList("S", "A", "B"));
-        cbSeatClass.setValue("S");
-        Button btnUpdateSeat = new Button("Update Seat Class");
-        UiTheme.styleLight(btnUpdateSeat);
+        // Seat class & add/delete controls
+        TextField tfRow = field("Row (A-J)");
+        tfRow.setPrefWidth(80);
+        tfRow.setText("A");
+        TextField tfCol = field("Col (1-16)");
+        tfCol.setPrefWidth(80);
+        tfCol.setText("1");
+        ComboBox<String> cbSeatClass = combo(130);
+        cbSeatClass.setItems(FXCollections.observableArrayList("S (Standard)", "A (Premium)", "B (VIP)"));
+        cbSeatClass.setValue("S (Standard)");
+
+        Button btnAddSeat = new Button("+ Add Seat");
+        UiTheme.stylePrimary(btnAddSeat);
+        btnAddSeat.setOnAction(e -> {
+            String[] hSel = hallTable.getSelectionModel().getSelectedItem();
+            if (hSel == null) { showAlert("Select Hall", "Select a hall in the top table first."); return; }
+            long hid = Long.parseLong(hSel[0]);
+            String rTxt = tfRow.getText().trim().toUpperCase();
+            if (rTxt.isEmpty() || rTxt.charAt(0) < 'A' || rTxt.charAt(0) > 'Z') {
+                showAlert("Validation", "Enter a single row letter (A-Z).");
+                return;
+            }
+            long rNum = rTxt.charAt(0) - 'A' + 1;
+            String cls = cbSeatClass.getValue().substring(0, 1);
+            try {
+                long cNum = Long.parseLong(tfCol.getText().trim());
+                if (cNum <= 0) { showAlert("Validation", "Column must be positive."); return; }
+                runBg(() -> {
+                    try {
+                        java.sql.Connection conn = DBConnection.getConnection();
+                        long nextSid = 1;
+                        try (java.sql.Statement st = conn.createStatement();
+                             java.sql.ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(seat_id), 0) + 1 FROM public.seat")) {
+                            if (rs.next()) nextSid = rs.getLong(1);
+                        }
+                        try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                                "INSERT INTO public.seat (seat_id, hall_id, seat_column_number, seat_row_alphabet, seat_class) VALUES (?, ?, ?, ?, ?)")) {
+                            ps.setLong(1, nextSid);
+                            ps.setLong(2, hid);
+                            ps.setLong(3, cNum);
+                            ps.setLong(4, rNum);
+                            ps.setString(5, cls);
+                            ps.executeUpdate();
+                        }
+                        loadHallsData.run();
+                        showToast("Added seat " + rTxt.charAt(0) + cNum + " to Hall " + hid);
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Column must be a valid number.");
+            }
+        });
+
+        Button btnUpdateSeat = new Button("Update Class");
+        UiTheme.styleSecondary(btnUpdateSeat);
         btnUpdateSeat.setOnAction(e -> {
             String[] sSel = seatTable.getSelectionModel().getSelectedItem();
             if (sSel == null) { showAlert("Select Seat", "Select a seat row below first."); return; }
             long sid = Long.parseLong(sSel[0]);
-            String cls = cbSeatClass.getValue();
+            String clsFull = cbSeatClass.getValue();
+            String cls = clsFull.substring(0, 1);
             runBg(() -> {
                 try {
                     java.sql.Connection conn = DBConnection.getConnection();
@@ -910,23 +964,47 @@ public class MainApp extends Application {
                         ps.executeUpdate();
                     }
                     Platform.runLater(() -> {
-                        sSel[4] = cls;
+                        sSel[4] = clsFull;
                         seatTable.refresh();
                     });
-                    showToast("Seat #" + sid + " class set to " + cls);
+                    showToast("Seat #" + sid + " class updated to " + clsFull);
                 } catch (Exception ex) {
                     Platform.runLater(() -> showAlert("Error", ex.getMessage()));
                 }
             });
         });
 
+        Button btnDelSeat = new Button("Delete Seat");
+        UiTheme.styleDanger(btnDelSeat);
+        btnDelSeat.setOnAction(e -> {
+            String[] sSel = seatTable.getSelectionModel().getSelectedItem();
+            if (sSel == null) return;
+            long sid = Long.parseLong(sSel[0]);
+            if (!confirmAction("Delete Seat", "Delete seat #" + sid + "?")) return;
+            runBg(() -> {
+                try {
+                    java.sql.Connection conn = DBConnection.getConnection();
+                    try (java.sql.PreparedStatement ps = conn.prepareStatement("DELETE FROM public.seat WHERE seat_id = ?")) {
+                        ps.setLong(1, sid);
+                        ps.executeUpdate();
+                    }
+                    loadHallsData.run();
+                    showToast("Deleted seat #" + sid);
+                } catch (Exception ex) {
+                    Platform.runLater(() -> showAlert("Cannot Delete", "Seat is linked to existing tickets."));
+                }
+            });
+        });
+
         loadHallsData.run();
-        HBox topBar = new HBox(8, new Label("Hall Settings:"), tfHallId, tfCap, btnAddHall, btnUpdateHall, btnDelHall);
+        HBox topBar = new HBox(8, new Label("Hall #:"), tfHallId, new Label("Capacity:"), tfCap, btnAddHall, btnUpdateHall, btnDelHall);
         topBar.setAlignment(Pos.CENTER_LEFT);
-        HBox seatBar = new HBox(8, lblSeats, cbSeatClass, btnUpdateSeat);
+        HBox seatBar = new HBox(8, lblSeats, tfRow, tfCol, cbSeatClass, btnAddSeat, btnUpdateSeat, btnDelSeat);
         seatBar.setAlignment(Pos.CENTER_LEFT);
+        Label legend = new Label("Seat Classes:   S = Standard   |   A = Premium   |   B = VIP");
+        legend.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 12px;");
         VBox.setVgrow(seatTable, Priority.ALWAYS);
-        box.getChildren().addAll(topBar, hallTable, seatBar, seatTable);
+        box.getChildren().addAll(topBar, hallTable, legend, seatBar, seatTable);
         return box;
     }
 

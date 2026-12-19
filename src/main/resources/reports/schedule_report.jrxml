@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="schedule_report" pageWidth="595" pageHeight="842" columnWidth="555"
+              leftMargin="20" rightMargin="20" topMargin="25" bottomMargin="25">
+    <queryString language="SQL">
+        <![CDATA[SELECT s.screening_id, m.title AS movie_title, s.hall_id,
+                        s.screening_type, s."ticket-Price" AS price,
+                        s.start_time, s.end_time
+                 FROM public.screening s
+                 LEFT JOIN public.movie m ON s.movie_id = m.movie_id
+                 ORDER BY s.start_time, s.hall_id]]>
+    </queryString>
+    <field name="screening_id" class="java.lang.Long"/>
+    <field name="movie_title" class="java.lang.String"/>
+    <field name="hall_id" class="java.lang.Long"/>
+    <field name="screening_type" class="java.lang.String"/>
+    <field name="price" class="java.lang.Double"/>
+    <field name="start_time" class="java.sql.Time"/>
+    <field name="end_time" class="java.sql.Time"/>
+    <title>
+        <band height="56">
+            <staticText><reportElement x="0" y="0" width="380" height="24"/><textElement><font size="16" isBold="true"/></textElement><text><![CDATA[YCinema - Daily Screenings Schedule]]></text></staticText>
+            <staticText><reportElement x="0" y="26" width="300" height="16" forecolor="#555555"/><textElement><font size="10"/></textElement><text><![CDATA[Box Office Showtimes & Hall Assignments]]></text></staticText>
+            <textField pattern="yyyy-MM-dd HH:mm"><reportElement x="415" y="4" width="140" height="16" forecolor="#555555"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression></textField>
+            <line><reportElement x="0" y="48" width="555" height="1"/></line>
+        </band>
+    </title>
+    <columnHeader>
+        <band height="24">
+            <staticText><reportElement x="0" y="4" width="35" height="16"/><textElement><font size="10" isBold="true"/></textElement><text><![CDATA[ID]]></text></staticText>
+            <staticText><reportElement x="40" y="4" width="180" height="16"/><textElement><font size="10" isBold="true"/></textElement><text><![CDATA[Movie]]></text></staticText>
+            <staticText><reportElement x="225" y="4" width="50" height="16"/><textElement textAlignment="Center"><font size="10" isBold="true"/></textElement><text><![CDATA[Hall]]></text></staticText>
+            <staticText><reportElement x="280" y="4" width="75" height="16"/><textElement><font size="10" isBold="true"/></textElement><text><![CDATA[Format]]></text></staticText>
+            <staticText><reportElement x="360" y="4" width="60" height="16"/><textElement textAlignment="Right"><font size="10" isBold="true"/></textElement><text><![CDATA[Price]]></text></staticText>
+            <staticText><reportElement x="430" y="4" width="60" height="16"/><textElement textAlignment="Center"><font size="10" isBold="true"/></textElement><text><![CDATA[Start]]></text></staticText>
+            <staticText><reportElement x="495" y="4" width="60" height="16"/><textElement textAlignment="Center"><font size="10" isBold="true"/></textElement><text><![CDATA[End]]></text></staticText>
+            <line><reportElement x="0" y="22" width="555" height="1" forecolor="#999999"/></line>
+        </band>
+    </columnHeader>
+    <detail>
+        <band height="20">
+            <textField><reportElement x="0" y="2" width="35" height="16"/><textFieldExpression><![CDATA[$F{screening_id}]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="40" y="2" width="180" height="16"/><textFieldExpression><![CDATA[$F{movie_title}]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="225" y="2" width="50" height="16"/><textElement textAlignment="Center"/><textFieldExpression><![CDATA[$F{hall_id}]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="280" y="2" width="75" height="16"/><textFieldExpression><![CDATA[$F{screening_type}]]></textFieldExpression></textField>
+            <textField pattern="$#,##0.00"><reportElement x="360" y="2" width="60" height="16"/><textElement textAlignment="Right"/><textFieldExpression><![CDATA[$F{price}]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="430" y="2" width="60" height="16"/><textElement textAlignment="Center"/><textFieldExpression><![CDATA[$F{start_time}]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="495" y="2" width="60" height="16"/><textElement textAlignment="Center"/><textFieldExpression><![CDATA[$F{end_time}]]></textFieldExpression></textField>
+        </band>
+    </detail>
+</jasperReport>

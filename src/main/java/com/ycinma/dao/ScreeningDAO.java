@@ -38,17 +38,39 @@ public class ScreeningDAO {
         return list;
     }
 
+    public List<Long> getHallIds() throws SQLException {
+        List<Long> ids = new ArrayList<>();
+        Connection c = DBConnection.getConnection();
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT hall_id FROM public.hall ORDER BY hall_id")) {
+            while (rs.next()) {
+                ids.add(rs.getLong("hall_id"));
+            }
+        }
+        return ids;
+    }
+
+    public long nextId() throws SQLException {
+        Connection c = DBConnection.getConnection();
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(screening_id), 0) + 1 FROM public.screening")) {
+            return rs.next() ? rs.getLong(1) : 1;
+        }
+    }
+
     public void insert(long movieId, long hallId, double price, String type, long res, LocalTime start, LocalTime end) throws SQLException {
-        String sql = "INSERT INTO public.screening (movie_id, hall_id, \"ticket-Price\", screening_type, screening_resulotion, start_time, end_time) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        long id = nextId();
+        String sql = "INSERT INTO public.screening (screening_id, movie_id, hall_id, \"ticket-Price\", screening_type, screening_resulotion, start_time, end_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         Connection c = DBConnection.getConnection();
         try (PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, movieId);
-            ps.setLong(2, hallId);
-            ps.setDouble(3, price);
-            ps.setString(4, type);
-            ps.setLong(5, res);
-            ps.setTime(6, Time.valueOf(start));
-            ps.setTime(7, Time.valueOf(end));
+            ps.setLong(1, id);
+            ps.setLong(2, movieId);
+            ps.setLong(3, hallId);
+            ps.setDouble(4, price);
+            ps.setString(5, type);
+            ps.setLong(6, res);
+            ps.setTime(7, Time.valueOf(start));
+            ps.setTime(8, Time.valueOf(end));
             ps.executeUpdate();
         }
     }

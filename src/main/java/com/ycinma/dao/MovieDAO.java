@@ -35,21 +35,48 @@ public class MovieDAO {
         return list;
     }
 
+    public long nextId() throws SQLException {
+        Connection c = DBConnection.getConnection();
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(movie_id), 0) + 1 FROM public.movie")) {
+            return rs.next() ? rs.getLong(1) : 1;
+        }
+    }
+
     public void insert(Movie m) throws SQLException {
-        String sql = "INSERT INTO public.movie (catigory, director, title, descreption, script_author, language, duration, age_rate, production_company, average_rating, release_year) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        long id = nextId();
+        String sql = "INSERT INTO public.movie (movie_id, catigory, director, title, descreption, script_author, language, duration, age_rate, production_company, average_rating, release_year) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        Connection c = DBConnection.getConnection();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            ps.setString(2, m.getCategory());
+            ps.setString(3, m.getDirector());
+            ps.setString(4, m.getTitle());
+            ps.setString(5, m.getDescription());
+            ps.setString(6, m.getScriptAuthor());
+            ps.setString(7, m.getLanguage());
+            ps.setDouble(8, m.getDuration());
+            ps.setLong(9, m.getAgeRate());
+            ps.setString(10, m.getProductionCompany());
+            ps.setDouble(11, m.getAverageRating());
+            ps.setLong(12, m.getReleaseYear());
+            ps.executeUpdate();
+        }
+    }
+
+    public void update(Movie m) throws SQLException {
+        String sql = "UPDATE public.movie SET catigory=?, director=?, title=?, language=?, duration=?, age_rate=?, average_rating=?, release_year=? WHERE movie_id=?";
         Connection c = DBConnection.getConnection();
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, m.getCategory());
             ps.setString(2, m.getDirector());
             ps.setString(3, m.getTitle());
-            ps.setString(4, m.getDescription());
-            ps.setString(5, m.getScriptAuthor());
-            ps.setString(6, m.getLanguage());
-            ps.setDouble(7, m.getDuration());
-            ps.setLong(8, m.getAgeRate());
-            ps.setString(9, m.getProductionCompany());
-            ps.setDouble(10, m.getAverageRating());
-            ps.setLong(11, m.getReleaseYear());
+            ps.setString(4, m.getLanguage());
+            ps.setDouble(5, m.getDuration());
+            ps.setLong(6, m.getAgeRate());
+            ps.setDouble(7, m.getAverageRating());
+            ps.setLong(8, m.getReleaseYear());
+            ps.setLong(9, m.getMovieId());
             ps.executeUpdate();
         }
     }

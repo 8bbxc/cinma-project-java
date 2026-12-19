@@ -30,4 +30,36 @@ public class ClerkDAO {
         }
         return list;
     }
+
+    public long nextId() throws SQLException {
+        Connection c = DBConnection.getConnection();
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(clerk_id), 0) + 1 FROM public.clerk")) {
+            return rs.next() ? rs.getLong(1) : 1;
+        }
+    }
+
+    public void insert(Clerk ck) throws SQLException {
+        long id = nextId();
+        String sql = "INSERT INTO public.clerk (clerk_id, clerk_name, clerk_gender, clerk_address, clerk_birth_date, shift) VALUES (?, ?, ?, ?, ?, ?)";
+        Connection c = DBConnection.getConnection();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            ps.setString(2, ck.getClerkName());
+            ps.setString(3, ck.getClerkGender());
+            ps.setString(4, ck.getClerkAddress());
+            ps.setDate(5, Date.valueOf(ck.getClerkBirthDate()));
+            ps.setTime(6, Time.valueOf(ck.getShift()));
+            ps.executeUpdate();
+        }
+    }
+
+    public void delete(long id) throws SQLException {
+        String sql = "DELETE FROM public.clerk WHERE clerk_id = ?";
+        Connection c = DBConnection.getConnection();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            ps.executeUpdate();
+        }
+    }
 }

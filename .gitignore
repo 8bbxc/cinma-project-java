@@ -1,0 +1,24 @@
+# Environment & Secrets
+.env
+*.env.local
+
+# Maven & Build
+target/
+*.class
+*.jar
+*.war
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+nbproject/private/
+build/
+dist/
+
+# Extracted temp files
+ref/extracted/
+
+# OS files
+Thumbs.db
+.DS_Store

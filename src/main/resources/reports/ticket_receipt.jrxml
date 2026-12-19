@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="ticket_receipt" pageWidth="420" pageHeight="360" columnWidth="380"
+              leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+    <parameter name="BOOKING_ID" class="java.lang.Long"/>
+    <queryString language="SQL">
+        <![CDATA[SELECT b.booking_id, COALESCE(c.customer_name, 'Guest') AS customer_name,
+                        b.ticket_id, b.total_price, b."timestamp",
+                        COALESCE(m.title, 'Cinema Screening') AS movie_title,
+                        s.hall_id, s.start_time
+                 FROM public.booking b
+                 LEFT JOIN public.customer c ON b.customer_id = c.customer_id
+                 LEFT JOIN public.ticket t ON b.ticket_id = t.ticket_id
+                 LEFT JOIN public.screening s ON t.screening_id = s.screening_id
+                 LEFT JOIN public.movie m ON s.movie_id = m.movie_id
+                 WHERE b.booking_id = $P{BOOKING_ID}]]>
+    </queryString>
+    <field name="booking_id" class="java.lang.Long"/>
+    <field name="customer_name" class="java.lang.String"/>
+    <field name="ticket_id" class="java.lang.Long"/>
+    <field name="total_price" class="java.lang.Double"/>
+    <field name="timestamp" class="java.sql.Timestamp"/>
+    <field name="movie_title" class="java.lang.String"/>
+    <field name="hall_id" class="java.lang.Long"/>
+    <field name="start_time" class="java.sql.Time"/>
+    <title>
+        <band height="55">
+            <rectangle><reportElement x="0" y="0" width="380" height="48" backcolor="#2E2424"/></rectangle>
+            <staticText><reportElement x="14" y="10" width="350" height="28" forecolor="#C9A15C"/><textElement><font size="16" isBold="true"/></textElement><text><![CDATA[YCinema - Official Cinema Ticket]]></text></staticText>
+        </band>
+    </title>
+    <detail>
+        <band height="210">
+            <rectangle><reportElement x="0" y="6" width="380" height="196" backcolor="#F4EFE8"/></rectangle>
+            <textField><reportElement x="16" y="18" width="340" height="22"/><textElement><font size="13" isBold="true"/></textElement><textFieldExpression><![CDATA["Movie: " + $F{movie_title}]]></textFieldExpression></textField>
+            <textField><reportElement x="16" y="48" width="340" height="18"/><textFieldExpression><![CDATA["Booking ID: #" + $F{booking_id} + "   |   Ticket ID: " + ($F{ticket_id} == null ? "-" : $F{ticket_id})]]></textFieldExpression></textField>
+            <textField><reportElement x="16" y="74" width="340" height="18"/><textFieldExpression><![CDATA["Customer: " + $F{customer_name}]]></textFieldExpression></textField>
+            <textField><reportElement x="16" y="100" width="340" height="18"/><textFieldExpression><![CDATA["Hall: " + ($F{hall_id} == null ? "Main Hall" : $F{hall_id}) + "   |   Start: " + ($F{start_time} == null ? "-" : $F{start_time})]]></textFieldExpression></textField>
+            <textField pattern="Total Paid: $#,##0.00"><reportElement x="16" y="132" width="340" height="22"/><textElement><font size="13" isBold="true"/></textElement><textFieldExpression><![CDATA[$F{total_price}]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="16" y="164" width="340" height="18"/><textFieldExpression><![CDATA["Issued: " + $F{timestamp}]]></textFieldExpression></textField>
+        </band>
+    </detail>
+</jasperReport>

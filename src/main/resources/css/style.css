@@ -136,3 +136,15 @@
     -fx-background-radius: 6;
     -fx-padding: 6 10 6 10;
 }
+
+.default-color0.chart-bar { -fx-bar-fill: #7A2E37; }
+.default-color0.chart-pie { -fx-pie-color: #7A2E37; }
+.default-color1.chart-pie { -fx-pie-color: #C9A15C; }
+.default-color2.chart-pie { -fx-pie-color: #4A3636; }
+.default-color3.chart-pie { -fx-pie-color: #A66E4E; }
+.default-color4.chart-pie { -fx-pie-color: #8C4A52; }
+.chart-title {
+    -fx-text-fill: #2E2424;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}

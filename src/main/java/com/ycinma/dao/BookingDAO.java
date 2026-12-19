@@ -72,4 +72,17 @@ public class BookingDAO {
             return rs.next() ? rs.getDouble(1) : 0.0;
         }
     }
+
+    public java.util.Map<String, Integer> countByGroup(String table, String column) throws SQLException {
+        java.util.Map<String, Integer> map = new java.util.LinkedHashMap<>();
+        String sql = "SELECT COALESCE(" + column + ", 'Other') AS grp, COUNT(*) AS cnt FROM public." + table + " GROUP BY grp ORDER BY cnt DESC";
+        Connection c = DBConnection.getConnection();
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                map.put(rs.getString("grp"), rs.getInt("cnt"));
+            }
+        }
+        return map;
+    }
 }

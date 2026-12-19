@@ -17,6 +17,7 @@ import com.ycinma.report.ReportManager;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -25,6 +26,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.chart.*;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.image.Image;
@@ -192,7 +194,22 @@ public class MainApp extends Application {
                 statCard("Total Bookings", vBook),
                 statCard("Total Revenue", vRev)
         );
-        box.getChildren().add(stats);
+
+        CategoryAxis xAxis = new CategoryAxis();
+        NumberAxis yAxis = new NumberAxis();
+        BarChart<String, Number> movieChart = new BarChart<>(xAxis, yAxis);
+        movieChart.setTitle("Movies by Category");
+        movieChart.setLegendVisible(false);
+        movieChart.setPrefHeight(260);
+        movieChart.setPrefWidth(450);
+
+        PieChart snackChart = new PieChart();
+        snackChart.setTitle("Snacks by Category");
+        snackChart.setPrefHeight(260);
+        snackChart.setPrefWidth(430);
+
+        HBox charts = new HBox(16, wrapCard(movieChart), wrapCard(snackChart));
+        box.getChildren().addAll(stats, charts);
 
         runBg(() -> {
             try {
@@ -200,11 +217,23 @@ public class MainApp extends Application {
                 int cu = bookingDAO.countTable("customer");
                 int bk = bookingDAO.countTable("booking");
                 double rev = bookingDAO.totalRevenue();
+                Map<String, Integer> mGroups = bookingDAO.countByGroup("movie", "catigory");
+                Map<String, Integer> sGroups = bookingDAO.countByGroup("snack", "catigory");
                 Platform.runLater(() -> {
                     vMovies.setText(String.valueOf(m));
                     vCust.setText(String.valueOf(cu));
                     vBook.setText(String.valueOf(bk));
                     vRev.setText(String.format(Locale.US, "$%.2f", rev));
+
+                    XYChart.Series<String, Number> series = new XYChart.Series<>();
+                    mGroups.forEach((k, v) -> series.getData().add(new XYChart.Data<>(k, v)));
+                    movieChart.getData().setAll(series);
+
+                    snackChart.setData(FXCollections.observableArrayList(
+                            sGroups.entrySet().stream()
+                                    .map(e -> new PieChart.Data(e.getKey() + " (" + e.getValue() + ")", e.getValue()))
+                                    .collect(Collectors.toList())
+                    ));
                 });
             } catch (Exception ignored) {}
         });
@@ -213,6 +242,12 @@ public class MainApp extends Application {
         sp.setFitToWidth(true);
         sp.setStyle("-fx-background-color: transparent;");
         return sp;
+    }
+
+    private VBox wrapCard(Node content) {
+        VBox card = new VBox(content);
+        card.getStyleClass().add("card");
+        return card;
     }
 
     private VBox statCard(String label, Label valueLbl) {
@@ -493,10 +528,27 @@ public class MainApp extends Application {
         btnRefresh.getStyleClass().add("btn-light");
         btnRefresh.setOnAction(e -> loadBookingsAsync(table, tfSearch.getText()));
 
+        Button btnTicket = new Button("Print Ticket");
+        btnTicket.getStyleClass().add("btn-secondary");
+        btnTicket.setOnAction(e -> {
+            Booking sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) {
+                showAlert("Select Booking", "Please select a booking row first to print its ticket.");
+                return;
+            }
+            runBg(() -> {
+                try {
+                    ReportManager.openTicketReceipt(sel.getBookingId());
+                } catch (Exception ex) {
+                    Platform.runLater(() -> showAlert("Ticket Error", ex.getMessage()));
+                }
+            });
+        });
+
         tfSearch.setOnKeyReleased(e -> loadBookingsAsync(table, tfSearch.getText()));
         loadBookingsAsync(table, "");
 
-        HBox form = new HBox(8, tfCustId, tfTicketId, tfPrice, btnAdd, btnDel, btnRefresh, tfSearch);
+        HBox form = new HBox(8, tfCustId, tfTicketId, tfPrice, btnAdd, btnDel, btnTicket, btnRefresh, tfSearch);
         VBox.setVgrow(table, Priority.ALWAYS);
         box.getChildren().addAll(form, table);
         return box;
@@ -575,36 +627,57 @@ public class MainApp extends Application {
 
     // Reports view (JasperReports)
     private Node buildReportsView() {
-        VBox card = new VBox(14);
-        card.getStyleClass().add("card");
-        card.setMaxWidth(520);
+        VBox wrap = new VBox(16);
+        wrap.setPadding(new Insets(20));
 
-        Label info = new Label("Generate and print official PDF reports using JasperReports.");
-        Button btnPreview = new Button("Open Bookings Report Viewer");
+        wrap.getChildren().addAll(
+                reportCard("Bookings & Revenue Report", "All bookings, customer names, totals, and revenue summary.",
+                        "/reports/bookings_report.jrxml", "bookings_report.pdf"),
+                reportCard("Movies Catalog Report", "Full movie list with categories, directors, years, and average rating.",
+                        "/reports/movies_report.jrxml", "movies_report.pdf"),
+                reportCard("Snacks Menu Report", "Snack items, categories, prices, and average price summary.",
+                        "/reports/snacks_report.jrxml", "snacks_report.pdf")
+        );
+        return new ScrollPane(wrap);
+    }
+
+    private HBox reportCard(String title, String desc, String jrxml, String pdfName) {
+        VBox info = new VBox(4);
+        Label t = new Label(title);
+        t.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #2E2424;");
+        Label d = new Label(desc);
+        d.setStyle("-fx-text-fill: #6B5E58;");
+        info.getChildren().addAll(t, d);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button btnPreview = new Button("Preview & Print");
         btnPreview.getStyleClass().add("btn-primary");
         btnPreview.setOnAction(e -> runBg(() -> {
             try {
-                ReportManager.openReport("/reports/bookings_report.jrxml", "Bookings Summary");
+                ReportManager.openReport(jrxml, title);
             } catch (Exception ex) {
                 Platform.runLater(() -> showAlert("Report Error", ex.getMessage()));
             }
         }));
 
-        Button btnExport = new Button("Export Bookings PDF");
+        Button btnExport = new Button("Export PDF");
         btnExport.getStyleClass().add("btn-secondary");
         btnExport.setOnAction(e -> runBg(() -> {
             try {
-                ReportManager.exportPdf("/reports/bookings_report.jrxml", "bookings_report.pdf");
-                Platform.runLater(() -> showAlert("Success", "Saved bookings_report.pdf"));
+                ReportManager.exportPdf(jrxml, pdfName);
+                Platform.runLater(() -> showAlert("Success", "Saved " + pdfName));
             } catch (Exception ex) {
                 Platform.runLater(() -> showAlert("Export Error", ex.getMessage()));
             }
         }));
 
-        card.getChildren().addAll(info, btnPreview, btnExport);
-        VBox wrap = new VBox(card);
-        wrap.setPadding(new Insets(20));
-        return wrap;
+        HBox card = new HBox(12, info, spacer, btnPreview, btnExport);
+        card.setAlignment(Pos.CENTER_LEFT);
+        card.setPrefWidth(820);
+        card.getStyleClass().add("card");
+        return card;
     }
 
     private <T> TableColumn<T, Object> col(String title, String prop, double width) {

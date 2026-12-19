@@ -12,18 +12,25 @@ import net.sf.jasperreports.view.JasperViewer;
 public class ReportManager {
 
     public static void openReport(String jrxmlPath, String title) throws Exception {
+        openReport(jrxmlPath, title, new HashMap<>());
+    }
+
+    public static void openReport(String jrxmlPath, String title, Map<String, Object> params) throws Exception {
         InputStream in = ReportManager.class.getResourceAsStream(jrxmlPath);
         if (in == null) {
             throw new IllegalStateException("Report template not found: " + jrxmlPath);
         }
         JasperReport report = JasperCompileManager.compileReport(in);
-        Map<String, Object> params = new HashMap<>();
         params.put("REPORT_TITLE", title);
+        Connection conn = DBConnection.getConnection();
+        JasperPrint print = JasperFillManager.fillReport(report, params, conn);
+        JasperViewer.viewReport(print, false);
+    }
 
-        try (Connection conn = DBConnection.getConnection()) {
-            JasperPrint print = JasperFillManager.fillReport(report, params, conn);
-            JasperViewer.viewReport(print, false);
-        }
+    public static void openTicketReceipt(long bookingId) throws Exception {
+        Map<String, Object> params = new HashMap<>();
+        params.put("BOOKING_ID", bookingId);
+        openReport("/reports/ticket_receipt.jrxml", "Cinema Ticket #" + bookingId, params);
     }
 
     public static void exportPdf(String jrxmlPath, String outputFile) throws Exception {
@@ -32,10 +39,8 @@ public class ReportManager {
             throw new IllegalStateException("Report template not found: " + jrxmlPath);
         }
         JasperReport report = JasperCompileManager.compileReport(in);
-        Map<String, Object> params = new HashMap<>();
-        try (Connection conn = DBConnection.getConnection()) {
-            JasperPrint print = JasperFillManager.fillReport(report, params, conn);
-            JasperExportManager.exportReportToPdfFile(print, outputFile);
-        }
+        Connection conn = DBConnection.getConnection();
+        JasperPrint print = JasperFillManager.fillReport(report, new HashMap<>(), conn);
+        JasperExportManager.exportReportToPdfFile(print, outputFile);
     }
 }

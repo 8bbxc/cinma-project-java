@@ -30,4 +30,8 @@ public class Customer {
     public void setBirthdate(LocalDate birthdate) { this.birthdate = birthdate; }
     public String getCustomerPhone() { return customerPhone; }
     public void setCustomerPhone(String customerPhone) { this.customerPhone = customerPhone; }
+
+    public int getAge() {
+        return birthdate == null ? 0 : java.time.Period.between(birthdate, LocalDate.now()).getYears();
+    }
 }

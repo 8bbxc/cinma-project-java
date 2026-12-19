@@ -383,11 +383,13 @@ public class MainApp extends Application {
         TextField tfDir = field("Director");
         TextField tfLang = field("Language");
         TextField tfDur = field("Min (120)");
-        tfDur.setPrefWidth(80);
+        tfDur.setPrefWidth(75);
+        TextField tfAge = field("Age+ (0-18)");
+        tfAge.setPrefWidth(75);
         TextField tfYear = field("Year");
-        tfYear.setPrefWidth(75);
+        tfYear.setPrefWidth(70);
         TextField tfRate = field("Rating");
-        tfRate.setPrefWidth(75);
+        tfRate.setPrefWidth(70);
 
         table.getSelectionModel().selectedItemProperty().addListener((o, ov, sel) -> {
             if (sel != null) {
@@ -396,6 +398,7 @@ public class MainApp extends Application {
                 tfDir.setText(sel.getDirector());
                 tfLang.setText(sel.getLanguage());
                 tfDur.setText(String.valueOf((int) sel.getDuration()));
+                tfAge.setText(String.valueOf(sel.getAgeRate()));
                 tfYear.setText(String.valueOf(sel.getReleaseYear()));
                 tfRate.setText(String.valueOf(sel.getAverageRating()));
             }
@@ -408,12 +411,19 @@ public class MainApp extends Application {
                 showAlert("Validation", "Title and Director are required.");
                 return;
             }
+            if (tfAge.getText().trim().isEmpty()) {
+                showAlert("Validation", "Age rating (Age+) is required (e.g. 0, 13, 17).");
+                return;
+            }
             try {
                 double dur = tfDur.getText().trim().isEmpty() ? 120 : Double.parseDouble(tfDur.getText().trim());
+                long age = Long.parseLong(tfAge.getText().trim());
+                if (age < 0 || age > 21) { showAlert("Validation", "Age rating must be between 0 and 21."); return; }
                 long yr = tfYear.getText().trim().isEmpty() ? 2026 : Long.parseLong(tfYear.getText().trim());
                 double rt = tfRate.getText().trim().isEmpty() ? 7.5 : Double.parseDouble(tfRate.getText().trim());
+                if (rt < 0 || rt > 10) { showAlert("Validation", "Rating must be between 0 and 10."); return; }
                 Movie m = new Movie(0, tfCat.getText().trim(), tfDir.getText().trim(), tfTitle.getText().trim(), "",
-                        tfDir.getText().trim(), tfLang.getText().trim(), dur, 13, "Studio", rt, yr);
+                        tfDir.getText().trim(), tfLang.getText().trim(), dur, age, "Studio", rt, yr);
                 runBg(() -> {
                     try {
                         movieDAO.insert(m);
@@ -425,7 +435,7 @@ public class MainApp extends Application {
                     }
                 });
             } catch (Exception ex) {
-                showAlert("Input Error", "Duration, Year, and Rating must be numbers.");
+                showAlert("Input Error", "Duration, Age+, Year, and Rating must be numbers.");
             }
         });
 
@@ -438,19 +448,24 @@ public class MainApp extends Application {
                 return;
             }
             try {
+                long age = Long.parseLong(tfAge.getText().trim());
+                if (age < 0 || age > 21) { showAlert("Validation", "Age rating must be between 0 and 21."); return; }
+                double rt = Double.parseDouble(tfRate.getText().trim());
+                if (rt < 0 || rt > 10) { showAlert("Validation", "Rating must be between 0 and 10."); return; }
                 sel.setTitle(tfTitle.getText().trim());
                 sel.setCategory(tfCat.getText().trim());
                 sel.setDirector(tfDir.getText().trim());
                 sel.setLanguage(tfLang.getText().trim());
                 sel.setDuration(Double.parseDouble(tfDur.getText().trim()));
+                sel.setAgeRate(age);
                 sel.setReleaseYear(Long.parseLong(tfYear.getText().trim()));
-                sel.setAverageRating(Double.parseDouble(tfRate.getText().trim()));
+                sel.setAverageRating(rt);
+                // Real-time UI refresh
+                filterMovies(table, tfSearch.getText());
                 runBg(() -> {
                     try {
                         movieDAO.update(sel);
-                        cacheMovies = movieDAO.getAll();
                         cacheScreenings = screeningDAO.getAll();
-                        Platform.runLater(() -> filterMovies(table, tfSearch.getText()));
                         showToast("Movie updated!");
                     } catch (Exception ex) {
                         Platform.runLater(() -> showAlert("Error", ex.getMessage()));
@@ -488,20 +503,20 @@ public class MainApp extends Application {
             Dialog<ButtonType> dlg = new Dialog<>();
             dlg.setTitle("Movie Details - " + sel.getTitle());
             dlg.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-            TextField tfAge = field("Age (0,13,17)"); tfAge.setText(String.valueOf(sel.getAgeRate()));
+            TextField tfDlgAge = field("Age (0,13,17)"); tfDlgAge.setText(String.valueOf(sel.getAgeRate()));
             TextField tfWriter = field("Script Author"); tfWriter.setText(sel.getScriptAuthor() == null ? "" : sel.getScriptAuthor());
             TextField tfStudio = field("Production Studio"); tfStudio.setText(sel.getProductionCompany() == null ? "" : sel.getProductionCompany());
             TextArea taDesc = new TextArea(sel.getDescription() == null ? "" : sel.getDescription());
             taDesc.setPrefRowCount(4); taDesc.setWrapText(true);
             GridPane gp = new GridPane(); gp.setHgap(8); gp.setVgap(8); gp.setPadding(new Insets(10));
-            gp.addRow(0, new Label("Age Rate (+):"), tfAge);
+            gp.addRow(0, new Label("Age Rate (+):"), tfDlgAge);
             gp.addRow(1, new Label("Script Author:"), tfWriter);
             gp.addRow(2, new Label("Production:"), tfStudio);
             gp.addRow(3, new Label("Description:"), taDesc);
             dlg.getDialogPane().setContent(gp);
             if (dlg.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
                 try {
-                    sel.setAgeRate(Long.parseLong(tfAge.getText().trim()));
+                    sel.setAgeRate(Long.parseLong(tfDlgAge.getText().trim()));
                     sel.setScriptAuthor(tfWriter.getText().trim());
                     sel.setProductionCompany(tfStudio.getText().trim());
                     sel.setDescription(taDesc.getText().trim());
@@ -523,7 +538,7 @@ public class MainApp extends Application {
 
         tfSearch.setOnKeyReleased(e -> filterMovies(table, tfSearch.getText()));
 
-        HBox form = new HBox(8, tfTitle, tfCat, tfDir, tfLang, tfDur, tfYear, tfRate, btnAdd, btnUpdate, btnDetails, btnDel);
+        HBox form = new HBox(8, tfTitle, tfCat, tfDir, tfLang, tfDur, tfAge, tfYear, tfRate, btnAdd, btnUpdate, btnDetails, btnDel);
         VBox.setVgrow(table, Priority.ALWAYS);
         box.getChildren().addAll(tfSearch, form, table);
         return box;
@@ -809,22 +824,28 @@ public class MainApp extends Application {
                         seatGrid.add(empty, 0, 0);
                         return;
                     }
-                    Map<Long, List<Integer>> byRow = new TreeMap<>();
+                    Map<Long, List<long[]>> byRow = new TreeMap<>();
+                    Map<Long, String> clsById = new HashMap<>();
                     for (int i = 0; i < dbSeats.size(); i++) {
-                        byRow.computeIfAbsent(dbSeats.get(i)[1], k -> new ArrayList<>()).add(i);
+                        long[] s = dbSeats.get(i);
+                        byRow.computeIfAbsent(s[1], k -> new ArrayList<>()).add(s);
+                        clsById.put(s[0], dbClasses.get(i));
                     }
+                    lblActiveHall.setText("Hall " + hid + "  —  " + dbSeats.size() + " Seat(s)");
                     int rIdx = 0;
-                    for (Map.Entry<Long, List<Integer>> entry : byRow.entrySet()) {
+                    for (Map.Entry<Long, List<long[]>> entry : byRow.entrySet()) {
                         long rowNum = entry.getKey();
                         String rLet = (rowNum >= 1 && rowNum <= 26) ? String.valueOf((char) ('A' + rowNum - 1)) : String.valueOf(rowNum);
                         Label rLbl = new Label(rLet);
                         rLbl.setStyle("-fx-font-weight: bold; -fx-text-fill: #6B5E58;");
                         seatGrid.add(rLbl, 0, rIdx);
+                        // Ensure strict ascending column order
+                        entry.getValue().sort(Comparator.comparingLong(a -> a[2]));
                         int cIdx = 1;
-                        for (int idx : entry.getValue()) {
-                            long sid = dbSeats.get(idx)[0];
-                            long colNum = dbSeats.get(idx)[2];
-                            String cls = dbClasses.get(idx);
+                        for (long[] s : entry.getValue()) {
+                            long sid = s[0];
+                            long colNum = s[2];
+                            String cls = clsById.getOrDefault(sid, "S");
                             Button b = new Button(rLet + colNum);
                             b.setPrefSize(54, 34);
                             String baseStyle = "B".equals(cls)
@@ -1336,6 +1357,17 @@ public class MainApp extends Application {
             });
         });
 
+        Label bkStats = new Label("");
+        bkStats.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 12px; -fx-font-weight: bold;");
+
+        Runnable refreshStats = () -> {
+            long activeCnt = cacheBookings.stream().filter(Booking::isActive).count();
+            long cancelledCnt = cacheBookings.size() - activeCnt;
+            double activeSum = cacheBookings.stream().filter(Booking::isActive).mapToDouble(Booking::getTotalPrice).sum();
+            bkStats.setText(String.format(Locale.US, "Active: %d   |   Cancelled: %d   |   Active Total: $%.2f", activeCnt, cancelledCnt, activeSum));
+        };
+        refreshStats.run();
+
         Button btnToggleStatus = new Button("Activate / Cancel");
         UiTheme.styleLight(btnToggleStatus);
         Tooltip.install(btnToggleStatus, new Tooltip("Toggle ticket status between Active and Cancelled"));
@@ -1348,17 +1380,23 @@ public class MainApp extends Application {
             boolean newActive = !sel.isActive();
             String verb = newActive ? "Activate" : "Cancel";
             if (!confirmAction(verb + " Ticket", verb + " ticket(s) for Booking #" + sel.getBookingId() + "?")) return;
+            // Instant real-time UI update (no waiting for network)
+            sel.setActive(newActive);
+            table.refresh();
+            refreshStats.run();
             runBg(() -> {
                 try {
                     bookingDAO.setTicketStatus(sel.getBookingId(), newActive);
-                    cacheBookings = bookingDAO.getAll();
-                    Platform.runLater(() -> {
-                        filterBookings(table, tfSearch.getText());
-                        refreshSeats.run();
-                    });
+                    Platform.runLater(refreshSeats);
                     showToast(newActive ? "Ticket activated!" : "Ticket cancelled & seat freed!");
                 } catch (Exception ex) {
-                    Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    // Revert if DB fails
+                    Platform.runLater(() -> {
+                        sel.setActive(!newActive);
+                        table.refresh();
+                        refreshStats.run();
+                        showAlert("Error", ex.getMessage());
+                    });
                 }
             });
         });
@@ -1368,17 +1406,18 @@ public class MainApp extends Application {
         btnDel.setOnAction(e -> {
             Booking sel = table.getSelectionModel().getSelectedItem();
             if (sel != null && confirmAction("Delete Booking", "Permanently delete Booking #" + sel.getBookingId() + "?")) {
+                cacheBookings.remove(sel);
+                filterBookings(table, tfSearch.getText());
+                refreshStats.run();
                 runBg(() -> {
                     try {
                         bookingDAO.delete(sel.getBookingId());
-                        cacheBookings = bookingDAO.getAll();
-                        Platform.runLater(() -> {
-                            filterBookings(table, tfSearch.getText());
-                            refreshSeats.run();
-                        });
+                        Platform.runLater(refreshSeats);
                         showToast("Booking deleted!");
                     } catch (Exception ex) {
-                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                        Platform.runLater(() -> {
+                            showAlert("Error", ex.getMessage());
+                        });
                     }
                 });
             }
@@ -1393,12 +1432,6 @@ public class MainApp extends Application {
 
         Label screenDir = new Label("          [  CINEMA SCREEN  ↑  ]");
         screenDir.setStyle("-fx-background-color: #2E2424; -fx-text-fill: #C9A15C; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 4 14 4 14; -fx-background-radius: 6;");
-
-        long activeCnt = cacheBookings.stream().filter(Booking::isActive).count();
-        long cancelledCnt = cacheBookings.size() - activeCnt;
-        double activeSum = cacheBookings.stream().filter(Booking::isActive).mapToDouble(Booking::getTotalPrice).sum();
-        Label bkStats = new Label(String.format(Locale.US, "Active: %d   |   Cancelled: %d   |   Active Total: $%.2f", activeCnt, cancelledCnt, activeSum));
-        bkStats.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 12px; -fx-font-weight: bold;");
 
         VBox seatCard = wrapCard(new VBox(6,
                 new HBox(12, new Label("Hall Seat Map (Click one or more available seats)"), screenDir),
@@ -1427,11 +1460,12 @@ public class MainApp extends Application {
         TableView<Customer> table = new TableView<>();
         UiTheme.styleTable(table);
         table.getColumns().addAll(
-                col("ID", "customerId", 65),
-                col("Name", "customerName", 210),
-                col("Gender", "gender", 95),
-                col("Birthdate", "birthdate", 125),
-                col("Phone", "customerPhone", 160)
+                col("ID", "customerId", 60),
+                col("Name", "customerName", 200),
+                col("Gender", "gender", 90),
+                col("Age", "age", 60),
+                col("Birthdate", "birthdate", 120),
+                col("Phone", "customerPhone", 155)
         );
         table.setItems(FXCollections.observableArrayList(cacheCustomers));
 
@@ -1459,6 +1493,10 @@ public class MainApp extends Application {
         btnAdd.setOnAction(e -> {
             if (tfName.getText().trim().isEmpty()) {
                 showAlert("Validation", "Customer name is required.");
+                return;
+            }
+            if (dpBirth.getValue() == null || dpBirth.getValue().isAfter(LocalDate.now())) {
+                showAlert("Validation", "Please enter a valid past birthdate.");
                 return;
             }
             Customer cu = new Customer(0, tfName.getText().trim(), cbGender.getValue(), dpBirth.getValue(), tfPhone.getText().trim());

@@ -3,7 +3,7 @@ package com.ycinma.model;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-// Clerk (employee) model
+// Clerk model
 public class Clerk {
     private long clerkId;
     private String clerkName;
@@ -11,21 +11,17 @@ public class Clerk {
     private String clerkAddress;
     private LocalDate clerkBirthDate;
     private LocalTime shift;
-    private String role;
-    private double hourlyRate;
 
     public Clerk() {}
 
     public Clerk(long clerkId, String clerkName, String clerkGender, String clerkAddress,
-                 LocalDate clerkBirthDate, LocalTime shift, String role, double hourlyRate) {
+                 LocalDate clerkBirthDate, LocalTime shift) {
         this.clerkId = clerkId;
         this.clerkName = clerkName;
         this.clerkGender = clerkGender;
         this.clerkAddress = clerkAddress;
         this.clerkBirthDate = clerkBirthDate;
         this.shift = shift;
-        this.role = role;
-        this.hourlyRate = hourlyRate;
     }
 
     public long getClerkId() { return clerkId; }
@@ -40,24 +36,20 @@ public class Clerk {
     public void setClerkBirthDate(LocalDate clerkBirthDate) { this.clerkBirthDate = clerkBirthDate; }
     public LocalTime getShift() { return shift; }
     public void setShift(LocalTime shift) { this.shift = shift; }
-    public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
-    public double getHourlyRate() { return hourlyRate; }
-    public void setHourlyRate(double hourlyRate) { this.hourlyRate = hourlyRate; }
 
-    public String getShiftName() {
+    public String getShiftPeriod() {
         if (shift == null) return "-";
         int h = shift.getHour();
-        String name = h >= 6 && h < 14 ? "Morning" : (h >= 14 && h < 22 ? "Evening" : "Night");
-        return name + " (" + shift + ")";
+        if (h >= 6 && h < 14) return "Morning (" + shift.withSecond(0) + ")";
+        if (h >= 14 && h < 22) return "Evening (" + shift.withSecond(0) + ")";
+        return "Night (" + shift.withSecond(0) + ")";
     }
 
-    public int getAge() {
-        return clerkBirthDate == null ? 0 : java.time.Period.between(clerkBirthDate, LocalDate.now()).getYears();
-    }
-
-    @Override
-    public String toString() {
-        return clerkName;
+    public double getMonthlySalary() {
+        if (shift == null) return 750.0;
+        int h = shift.getHour();
+        if (h >= 6 && h < 14) return 800.0;
+        if (h >= 14 && h < 22) return 850.0;
+        return 920.0; // night shift allowance
     }
 }

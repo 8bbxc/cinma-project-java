@@ -58,19 +58,4 @@ public class Movie {
     public void setAverageRating(double averageRating) { this.averageRating = averageRating; }
     public long getReleaseYear() { return releaseYear; }
     public void setReleaseYear(long releaseYear) { this.releaseYear = releaseYear; }
-
-    public String getDurationText() {
-        int total = (int) Math.round(duration);
-        if (total <= 0) return "-";
-        return (total / 60) + "h " + (total % 60) + "m";
-    }
-
-    public String getAgeBadge() {
-        return ageRate <= 0 ? "All" : "+" + ageRate;
-    }
-
-    @Override
-    public String toString() {
-        return title;
-    }
 }

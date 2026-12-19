@@ -1,295 +1,1356 @@
 package com.ycinma;
 
-import com.ycinma.model.Clerk;
-import com.ycinma.ui.*;
+import com.ycinma.dao.*;
+import com.ycinma.db.DBConnection;
+import com.ycinma.model.*;
+import com.ycinma.report.ReportManager;
+import com.ycinma.ui.UiTheme;
+import java.io.File;
+import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
-import javafx.animation.Animation;
-import javafx.animation.KeyFrame;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 import javafx.animation.PauseTransition;
-import javafx.animation.Timeline;
 import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.chart.*;
 import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.input.KeyCode;
 import javafx.scene.layout.*;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.util.Duration;
+import javafx.util.StringConverter;
 
-// Main JavaFX entry point for YCinema Center Management System
+// Main JavaFX app for YCinema
 public class MainApp extends Application {
 
-    private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
-
-    private AppContext ctx;
+    private Stage mainStage;
     private BorderPane root;
-    private VBox sidebar;
     private Label pageTitle;
     private Label statusLabel;
-    private Label clockLabel;
     private Label toastLabel;
-    private MenuButton clerkMenu;
+    private Button activeNav;
 
-    private String currentKey = "dashboard";
-    private boolean sidebarCollapsed = false;
-    private final Map<String, Button> navButtons = new LinkedHashMap<>();
-    private final Map<String, String> navLabels = new LinkedHashMap<>();
+    private Button navDash, navMovies, navScreenings, navBookings, navCustomers, navClerks, navSnacks, navReports;
+
+    private final MovieDAO movieDAO = new MovieDAO();
+    private final CustomerDAO customerDAO = new CustomerDAO();
+    private final SnackDAO snackDAO = new SnackDAO();
+    private final BookingDAO bookingDAO = new BookingDAO();
+    private final ScreeningDAO screeningDAO = new ScreeningDAO();
+    private final ClerkDAO clerkDAO = new ClerkDAO();
+
+    // Single background executor avoids JDBC connection contention
+    private final ExecutorService dbExec = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r);
+        t.setDaemon(true);
+        return t;
+    });
+
+    // Cached lists for instant tab switching
+    private volatile List<Movie> cacheMovies = new ArrayList<>();
+    private volatile List<Screening> cacheScreenings = new ArrayList<>();
+    private volatile List<Customer> cacheCustomers = new ArrayList<>();
+    private volatile List<Clerk> cacheClerks = new ArrayList<>();
+    private volatile List<Snack> cacheSnacks = new ArrayList<>();
+    private volatile List<Booking> cacheBookings = new ArrayList<>();
+    private volatile List<Long> cacheHalls = new ArrayList<>();
 
     @Override
     public void start(Stage stage) {
         Locale.setDefault(Locale.US);
-        ctx = new AppContext(stage);
+        this.mainStage = stage;
 
         root = new BorderPane();
         UiTheme.styleRoot(root);
-
-        sidebar = buildSidebar();
-        root.setLeft(sidebar);
+        root.setLeft(buildSidebar());
         root.setTop(buildTopBar());
+        root.setCenter(buildDashboardView());
 
-        ctx.toastHandler = this::showToast;
-        ctx.navHandler = this::openPage;
-        ctx.statusUpdater = this::refreshTopStatus;
-
-        openPage("dashboard");
-
-        Scene scene = new Scene(root, 1300, 800);
-        registerHotkeys(scene);
-
-        stage.setTitle("YCinema Center Management System");
+        Scene scene = new Scene(root, 1260, 780);
+        stage.setTitle("YCinema Management System");
         stage.setScene(scene);
         stage.show();
 
-        startClock();
-        ctx.reloadAll(() -> openPage(currentKey));
+        preloadAllAsync();
     }
 
     @Override
     public void stop() {
-        if (ctx != null) ctx.shutdown();
+        dbExec.shutdownNow();
     }
 
-    // Sidebar navigation with SVG icons and collapse toggle
+    private void runBg(Runnable task) {
+        dbExec.submit(task);
+    }
+
+    private void preloadAllAsync() {
+        runBg(() -> {
+            boolean ok = DBConnection.testConnection();
+            if (ok) {
+                try {
+                    cacheMovies = movieDAO.getAll();
+                    cacheScreenings = screeningDAO.getAll();
+                    cacheCustomers = customerDAO.getAll();
+                    cacheClerks = clerkDAO.getAll();
+                    cacheSnacks = snackDAO.getAll();
+                    cacheBookings = bookingDAO.getAll();
+                    cacheHalls = screeningDAO.getHallIds();
+                } catch (Exception ignored) {}
+            }
+            Platform.runLater(() -> {
+                statusLabel.setText(ok ? "Database: Connected" : "Database: Offline (check .env)");
+                statusLabel.setStyle(ok
+                        ? "-fx-text-fill: #2E6F40; -fx-font-weight: bold;"
+                        : "-fx-text-fill: #A13D3D; -fx-font-weight: bold;");
+                if (ok && "Dashboard".equals(pageTitle.getText())) {
+                    switchView(navDash, "Dashboard", buildDashboardView());
+                }
+            });
+        });
+    }
+
+    private void showToast(String msg) {
+        Platform.runLater(() -> {
+            toastLabel.setText(msg);
+            toastLabel.setVisible(true);
+            PauseTransition pt = new PauseTransition(Duration.seconds(3));
+            pt.setOnFinished(e -> toastLabel.setVisible(false));
+            pt.play();
+        });
+    }
+
+    // Sidebar menu
     private VBox buildSidebar() {
         VBox box = new VBox(6);
-        box.setPrefWidth(225);
+        box.setPrefWidth(220);
         UiTheme.styleSidebar(box);
 
         HBox brand = new HBox(10);
         brand.setAlignment(Pos.CENTER_LEFT);
-        brand.setPadding(new Insets(0, 0, 12, 4));
-
+        brand.setPadding(new Insets(0, 0, 14, 4));
         try {
             ImageView logo = new ImageView(new Image(getClass().getResourceAsStream("/images/logo.png")));
-            logo.setFitWidth(38);
-            logo.setFitHeight(38);
+            logo.setFitWidth(40);
+            logo.setFitHeight(40);
             brand.getChildren().add(logo);
         } catch (Exception ignored) {}
 
-        Label title = new Label("YCinema");
-        title.setStyle("-fx-text-fill: #F4EFE8; -fx-font-size: 19px; -fx-font-weight: bold;");
-        Label sub = new Label("Cinema Center POS");
-        sub.setStyle("-fx-text-fill: " + UiTheme.GOLD + "; -fx-font-size: 11px;");
-        VBox brandTxt = new VBox(1, title, sub);
-        brand.getChildren().add(brandTxt);
+        VBox titles = new VBox(1);
+        Label t = new Label("YCinema");
+        t.setStyle("-fx-text-fill: #F4EFE8; -fx-font-size: 20px; -fx-font-weight: bold;");
+        Label s = new Label("Cinema System");
+        s.setStyle("-fx-text-fill: #C9A15C; -fx-font-size: 11px;");
+        titles.getChildren().addAll(t, s);
+        brand.getChildren().add(titles);
 
-        addNav(box, "dashboard", "Dashboard  (F1)", "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z");
-        addNav(box, "boxoffice", "Box Office POS  (F2)", "M20 4H4c-1.1 0-2 .9-2 2v4c1.1 0 2 .9 2 2s-.9 2-2 2v4c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-4c-1.1 0-2-.9-2-2s.9-2 2-2V6c0-1.1-.9-2-2-2z");
-        addNav(box, "movies", "Movies Catalog  (F3)", "M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z");
-        addNav(box, "screenings", "Showtimes & Halls  (F4)", "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z");
-        addNav(box, "customers", "Customers & VIP  (F6)", "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z");
-        addNav(box, "snacks", "Concession Stand  (F7)", "M18.06 22.99h1.66c.84 0 1.53-.64 1.63-1.46L23 5.05h-5V1h-1.97v4.05h-4.97l.3 2.34c1.71.47 3.31 1.32 4.27 2.26 1.44 1.42 2.43 2.89 2.43 5.29v8.05zM1 21.99V21h15.03v.99c0 .55-.45 1-1.01 1H2.01c-.56 0-1.01-.45-1.01-1zm15.03-7c0-5-15.03-5-15.03 0h15.03zM1.02 17h15v2h-15z");
-        addNav(box, "staff", "Staff & Payroll  (F8)", "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z");
-        addNav(box, "reports", "Reports & Print  (F9)", "M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z");
+        navDash = navButton("Dashboard", () -> switchView(navDash, "Dashboard", buildDashboardView()));
+        navMovies = navButton("Movies", () -> switchView(navMovies, "Movies", buildMoviesView()));
+        navScreenings = navButton("Screenings", () -> switchView(navScreenings, "Screenings", buildScreeningsView()));
+        navBookings = navButton("Bookings & Seats", () -> switchView(navBookings, "Bookings & Seats", buildBookingsView()));
+        navCustomers = navButton("Customers", () -> switchView(navCustomers, "Customers", buildCustomersView()));
+        navClerks = navButton("Clerks", () -> switchView(navClerks, "Clerks", buildClerksView()));
+        navSnacks = navButton("Snacks", () -> switchView(navSnacks, "Snacks", buildSnacksView()));
+        navReports = navButton("Reports (PDF)", () -> switchView(navReports, "Reports & Printing", buildReportsView()));
 
-        Region spacer = new Region();
-        VBox.setVgrow(spacer, Priority.ALWAYS);
-
-        Button btnTheme = new Button("Cinema Dark / Light");
-        btnTheme.setMaxWidth(Double.MAX_VALUE);
-        btnTheme.setStyle("-fx-background-color: #3D2E2E; -fx-text-fill: " + UiTheme.GOLD + "; -fx-font-size: 11px; -fx-font-weight: bold; -fx-background-radius: 7; -fx-padding: 7; -fx-cursor: hand;");
-        btnTheme.setOnAction(e -> {
-            UiTheme.darkMode = !UiTheme.darkMode;
-            UiTheme.styleRoot(root);
-            root.setTop(buildTopBar());
-            refreshTopStatus();
-            openPage(currentKey);
-        });
-
-        box.getChildren().addAll(spacer, btnTheme);
-        box.getChildren().add(0, brand);
+        setActive(navDash);
+        box.getChildren().addAll(brand, navDash, navMovies, navScreenings, navBookings,
+                navCustomers, navClerks, navSnacks, navReports);
         return box;
     }
 
-    private void addNav(VBox box, String key, String label, String svgPath) {
-        Button b = new Button(label);
-        b.setGraphic(UiTheme.icon(svgPath, "#E6DDD3"));
-        b.setGraphicTextGap(10);
+    private Button navButton(String text, Runnable action) {
+        Button b = new Button(text);
         b.setMaxWidth(Double.MAX_VALUE);
         UiTheme.styleNav(b, false);
-        b.setOnAction(e -> openPage(key));
-        navButtons.put(key, b);
-        navLabels.put(key, label);
-        box.getChildren().add(b);
+        b.setOnAction(e -> action.run());
+        return b;
     }
 
-    // Top bar: collapse button, page title, toast pill, clerk switcher, sync, clock, DB status
-    private HBox buildTopBar() {
-        HBox bar = new HBox(10);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(10, 18, 10, 14));
-        bar.setStyle("-fx-background-color: " + UiTheme.bgCard() + "; -fx-border-color: " + UiTheme.borderCol() + "; -fx-border-width: 0 0 1 0;");
+    private void setActive(Button btn) {
+        if (activeNav != null) UiTheme.styleNav(activeNav, false);
+        activeNav = btn;
+        if (btn != null) UiTheme.styleNav(btn, true);
+    }
 
-        Button btnToggle = new Button("Menu");
-        UiTheme.styleLight(btnToggle);
-        btnToggle.setOnAction(e -> toggleSidebar());
+    private HBox buildTopBar() {
+        HBox bar = new HBox(12);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setPadding(new Insets(14, 20, 14, 20));
+        bar.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #E0D6C8; -fx-border-width: 0 0 1 0;");
 
         pageTitle = new Label("Dashboard");
-        pageTitle.setStyle("-fx-text-fill: " + UiTheme.textMain() + "; -fx-font-size: 19px; -fx-font-weight: bold;");
+        pageTitle.setStyle("-fx-text-fill: #2E2424; -fx-font-size: 20px; -fx-font-weight: bold;");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         toastLabel = new Label("");
         toastLabel.setVisible(false);
-
-        clerkMenu = new MenuButton("On Duty: Loading...");
-        clerkMenu.setStyle("-fx-background-color: " + UiTheme.GOLD_SOFT + "; -fx-background-radius: 7; -fx-font-weight: bold;");
-
-        Button btnSync = new Button("Sync (F5)");
-        UiTheme.styleLight(btnSync);
-        btnSync.setOnAction(e -> {
-            showToast("Syncing database...", false);
-            ctx.reloadAll(() -> {
-                openPage(currentKey);
-                showToast("Synced with Supabase!", false);
-            });
-        });
-
-        clockLabel = UiTheme.muted(LocalTime.now().format(CLOCK_FMT));
+        toastLabel.setStyle("-fx-background-color: #2E6F40; -fx-text-fill: white; -fx-padding: 4 12 4 12; -fx-background-radius: 4; -fx-font-weight: bold;");
 
         statusLabel = new Label("Connecting...");
         statusLabel.setStyle("-fx-text-fill: #8A6D3B; -fx-font-weight: bold;");
 
-        bar.getChildren().addAll(btnToggle, pageTitle, spacer, toastLabel, clerkMenu, btnSync, clockLabel, statusLabel);
+        bar.getChildren().addAll(pageTitle, spacer, toastLabel, statusLabel);
         return bar;
     }
 
-    private void toggleSidebar() {
-        sidebarCollapsed = !sidebarCollapsed;
-        sidebar.setPrefWidth(sidebarCollapsed ? 58 : 225);
-        Node brand = sidebar.getChildren().get(0);
-        brand.setVisible(!sidebarCollapsed);
-        brand.setManaged(!sidebarCollapsed);
-        navButtons.forEach((k, b) -> b.setText(sidebarCollapsed ? "" : navLabels.get(k)));
+    private void switchView(Button navBtn, String title, Node content) {
+        setActive(navBtn);
+        pageTitle.setText(title);
+        root.setCenter(content);
     }
 
-    private void refreshTopStatus() {
-        statusLabel.setText(ctx.connected ? "DB: Connected" : "DB: Offline (.env)");
-        statusLabel.setStyle(ctx.connected
-                ? "-fx-text-fill: " + UiTheme.GREEN + "; -fx-font-weight: bold;"
-                : "-fx-text-fill: " + UiTheme.DANGER + "; -fx-font-weight: bold;");
+    // Dashboard view (reads directly from cache, instant!)
+    private Node buildDashboardView() {
+        VBox box = new VBox(16);
+        box.setPadding(new Insets(20));
 
-        clerkMenu.getItems().clear();
-        for (Clerk ck : ctx.clerks) {
-            MenuItem mi = new MenuItem(ck.getClerkName() + "  [" + ck.getRole() + "]");
-            mi.setOnAction(e -> {
-                ctx.activeClerk = ck;
-                ctx.shiftStartedAt = LocalTime.now();
-                updateClerkButtonText();
-                showToast("Switched active staff to " + ck.getClerkName(), false);
-            });
-            clerkMenu.getItems().add(mi);
-        }
-        updateClerkButtonText();
-    }
+        try {
+            ImageView banner = new ImageView(new Image(getClass().getResourceAsStream("/images/cinema_banner.png")));
+            banner.setFitWidth(960);
+            banner.setPreserveRatio(true);
+            box.getChildren().add(banner);
+        } catch (Exception ignored) {}
 
-    private void updateClerkButtonText() {
-        if (ctx.activeClerk == null) {
-            clerkMenu.setText("Staff: Manager");
-        } else {
-            clerkMenu.setText("On Duty: " + ctx.activeClerk.getClerkName() + " (" + ctx.activeClerk.getRole() + ")");
-        }
-    }
+        double rev = cacheBookings.stream().mapToDouble(Booking::getTotalPrice).sum();
+        HBox stats = new HBox(14,
+                statCard("Movies", String.valueOf(cacheMovies.size())),
+                statCard("Screenings", String.valueOf(cacheScreenings.size())),
+                statCard("Customers", String.valueOf(cacheCustomers.size())),
+                statCard("Bookings", String.valueOf(cacheBookings.size())),
+                statCard("Revenue", String.format(Locale.US, "$%.2f", rev))
+        );
 
-    private void openPage(String key) {
-        currentKey = key;
-        navButtons.forEach((k, b) -> UiTheme.styleNav(b, k.equals(key)));
+        Button qBook = new Button("+ New Booking");
+        UiTheme.stylePrimary(qBook);
+        qBook.setOnAction(e -> switchView(navBookings, "Bookings & Seats", buildBookingsView()));
 
-        Node view;
-        switch (key) {
-            case "boxoffice":
-                pageTitle.setText("Box Office POS & Bookings");
-                view = BoxOfficeView.build(ctx);
-                break;
-            case "movies":
-                pageTitle.setText("Movies Catalog");
-                view = MoviesView.build(ctx);
-                break;
-            case "screenings":
-                pageTitle.setText("Showtimes & Cinema Halls");
-                view = ScreeningsView.build(ctx);
-                break;
-            case "customers":
-                pageTitle.setText("Customers & Loyalty CRM");
-                view = CustomersView.build(ctx);
-                break;
-            case "snacks":
-                pageTitle.setText("Concession Stand & Menu");
-                view = SnacksView.build(ctx);
-                break;
-            case "staff":
-                pageTitle.setText("Staff, Work Shifts & Monthly Payroll");
-                view = StaffView.build(ctx);
-                break;
-            case "reports":
-                pageTitle.setText("Reports & PDF Print Center");
-                view = ReportsView.build(ctx);
-                break;
-            default:
-                pageTitle.setText("Cinema Executive Dashboard");
-                view = DashboardView.build(ctx);
-                break;
-        }
-        root.setCenter(view);
-    }
+        Button qMovie = new Button("+ Add Movie");
+        UiTheme.styleSecondary(qMovie);
+        qMovie.setOnAction(e -> switchView(navMovies, "Movies", buildMoviesView()));
 
-    private void showToast(String msg, boolean isError) {
-        String bg = isError ? UiTheme.DANGER : UiTheme.GREEN;
-        toastLabel.setText(msg);
-        toastLabel.setStyle("-fx-background-color: " + bg + "; -fx-text-fill: #FFFFFF; -fx-padding: 4 12 4 12; -fx-background-radius: 6; -fx-font-weight: bold;");
-        toastLabel.setVisible(true);
-        PauseTransition pt = new PauseTransition(Duration.seconds(3.5));
-        pt.setOnFinished(e -> toastLabel.setVisible(false));
-        pt.play();
-    }
+        Button qPrint = new Button("Print Revenue PDF");
+        UiTheme.styleLight(qPrint);
+        qPrint.setOnAction(e -> runBg(() -> {
+            try {
+                ReportManager.openReport("/reports/bookings_report.jrxml", "Bookings & Revenue");
+            } catch (Exception ex) {
+                Platform.runLater(() -> showAlert("Report Error", ex.getMessage()));
+            }
+        }));
 
-    private void startClock() {
-        Timeline tl = new Timeline(new KeyFrame(Duration.seconds(1),
-                e -> clockLabel.setText(LocalTime.now().format(CLOCK_FMT))));
-        tl.setCycleCount(Animation.INDEFINITE);
-        tl.play();
-    }
-
-    private void registerHotkeys(Scene scene) {
-        scene.setOnKeyPressed(e -> {
-            KeyCode c = e.getCode();
-            if (c == KeyCode.F1) openPage("dashboard");
-            else if (c == KeyCode.F2) openPage("boxoffice");
-            else if (c == KeyCode.F3) openPage("movies");
-            else if (c == KeyCode.F4) openPage("screenings");
-            else if (c == KeyCode.F5) ctx.reloadAll(() -> openPage(currentKey));
-            else if (c == KeyCode.F6) openPage("customers");
-            else if (c == KeyCode.F7) openPage("snacks");
-            else if (c == KeyCode.F8) openPage("staff");
-            else if (c == KeyCode.F9) openPage("reports");
+        Button qRef = new Button("Sync DB");
+        UiTheme.styleLight(qRef);
+        qRef.setOnAction(e -> {
+            showToast("Syncing...");
+            preloadAllAsync();
         });
+
+        HBox quickBar = new HBox(10, new Label("Quick Actions:"), qBook, qMovie, qPrint, qRef);
+        quickBar.setAlignment(Pos.CENTER_LEFT);
+
+        CategoryAxis xAxis = new CategoryAxis();
+        NumberAxis yAxis = new NumberAxis();
+        yAxis.setMinorTickVisible(false);
+        yAxis.setTickUnit(1);
+        BarChart<String, Number> movieChart = new BarChart<>(xAxis, yAxis);
+        movieChart.setTitle("Movies by Category");
+        movieChart.setLegendVisible(false);
+        movieChart.setAnimated(false);
+        movieChart.setPrefHeight(230);
+        movieChart.setPrefWidth(460);
+
+        Map<String, Long> mGroups = cacheMovies.stream()
+                .collect(Collectors.groupingBy(m -> m.getCategory() == null ? "Other" : m.getCategory(), Collectors.counting()));
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        mGroups.forEach((k, v) -> series.getData().add(new XYChart.Data<>(k, v)));
+        movieChart.getData().setAll(series);
+        Platform.runLater(() -> movieChart.lookupAll(".default-color0.chart-bar")
+                .forEach(n -> n.setStyle("-fx-bar-fill: " + UiTheme.BURGUNDY + ";")));
+
+        PieChart snackChart = new PieChart();
+        snackChart.setTitle("Snacks by Category");
+        snackChart.setAnimated(false);
+        snackChart.setPrefHeight(230);
+        snackChart.setPrefWidth(460);
+
+        Map<String, Long> sGroups = cacheSnacks.stream()
+                .collect(Collectors.groupingBy(s -> s.getCategory() == null ? "Other" : s.getCategory(), Collectors.counting()));
+        snackChart.setData(FXCollections.observableArrayList(
+                sGroups.entrySet().stream()
+                        .map(e -> new PieChart.Data(e.getKey() + " (" + e.getValue() + ")", e.getValue()))
+                        .collect(Collectors.toList())
+        ));
+
+        HBox charts = new HBox(16, wrapCard(movieChart), wrapCard(snackChart));
+
+        TableView<Booking> recentTable = new TableView<>();
+        UiTheme.styleTable(recentTable);
+        recentTable.setPrefHeight(180);
+        recentTable.getColumns().addAll(
+                col("Booking #", "bookingId", 80),
+                col("Customer", "customerName", 150),
+                col("Movie", "movieTitle", 160),
+                col("Seats", "seatLabel", 90),
+                col("Snacks", "snacksText", 180),
+                col("Total ($)", "totalPrice", 95),
+                col("Time", "formattedTime", 140)
+        );
+        List<Booking> recent = cacheBookings.size() > 5 ? cacheBookings.subList(0, 5) : cacheBookings;
+        recentTable.setItems(FXCollections.observableArrayList(recent));
+        VBox recentCard = wrapCard(new VBox(8, new Label("Recent Bookings"), recentTable));
+
+        box.getChildren().addAll(stats, quickBar, charts, recentCard);
+
+        ScrollPane sp = new ScrollPane(box);
+        sp.setFitToWidth(true);
+        sp.setStyle("-fx-background-color: transparent;");
+        return sp;
+    }
+
+    private VBox wrapCard(Node content) {
+        VBox card = new VBox(content);
+        UiTheme.styleCard(card);
+        return card;
+    }
+
+    private VBox statCard(String label, String value) {
+        VBox card = new VBox(4);
+        card.setPrefWidth(180);
+        UiTheme.styleCard(card);
+        Label v = new Label(value);
+        v.setStyle("-fx-text-fill: " + UiTheme.BURGUNDY + "; -fx-font-size: 25px; -fx-font-weight: bold;");
+        Label l = new Label(label);
+        l.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 12px;");
+        card.getChildren().addAll(v, l);
+        return card;
+    }
+
+    // Movies view
+    private Node buildMoviesView() {
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(20));
+
+        TableView<Movie> table = new TableView<>();
+        UiTheme.styleTable(table);
+        table.getColumns().addAll(
+                col("ID", "movieId", 55),
+                col("Title", "title", 190),
+                col("Category", "category", 105),
+                col("Director", "director", 145),
+                col("Language", "language", 90),
+                col("Duration", "duration", 75),
+                col("Year", "releaseYear", 65),
+                col("Rating", "averageRating", 65)
+        );
+        table.setItems(FXCollections.observableArrayList(cacheMovies));
+
+        TextField tfSearch = field("Search movie...");
+        tfSearch.setPrefWidth(220);
+        TextField tfTitle = field("Title");
+        TextField tfCat = field("Category");
+        TextField tfDir = field("Director");
+        TextField tfLang = field("Language");
+        TextField tfDur = field("Min (120)");
+        tfDur.setPrefWidth(80);
+        TextField tfYear = field("Year");
+        tfYear.setPrefWidth(75);
+        TextField tfRate = field("Rating");
+        tfRate.setPrefWidth(75);
+
+        table.getSelectionModel().selectedItemProperty().addListener((o, ov, sel) -> {
+            if (sel != null) {
+                tfTitle.setText(sel.getTitle());
+                tfCat.setText(sel.getCategory());
+                tfDir.setText(sel.getDirector());
+                tfLang.setText(sel.getLanguage());
+                tfDur.setText(String.valueOf((int) sel.getDuration()));
+                tfYear.setText(String.valueOf(sel.getReleaseYear()));
+                tfRate.setText(String.valueOf(sel.getAverageRating()));
+            }
+        });
+
+        Button btnAdd = new Button("Add");
+        UiTheme.stylePrimary(btnAdd);
+        btnAdd.setOnAction(e -> {
+            if (tfTitle.getText().trim().isEmpty() || tfDir.getText().trim().isEmpty()) {
+                showAlert("Validation", "Title and Director are required.");
+                return;
+            }
+            try {
+                double dur = tfDur.getText().trim().isEmpty() ? 120 : Double.parseDouble(tfDur.getText().trim());
+                long yr = tfYear.getText().trim().isEmpty() ? 2026 : Long.parseLong(tfYear.getText().trim());
+                double rt = tfRate.getText().trim().isEmpty() ? 7.5 : Double.parseDouble(tfRate.getText().trim());
+                Movie m = new Movie(0, tfCat.getText().trim(), tfDir.getText().trim(), tfTitle.getText().trim(), "",
+                        tfDir.getText().trim(), tfLang.getText().trim(), dur, 13, "Studio", rt, yr);
+                runBg(() -> {
+                    try {
+                        movieDAO.insert(m);
+                        cacheMovies = movieDAO.getAll();
+                        Platform.runLater(() -> filterMovies(table, tfSearch.getText()));
+                        showToast("Movie added!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Duration, Year, and Rating must be numbers.");
+            }
+        });
+
+        Button btnUpdate = new Button("Update");
+        UiTheme.styleSecondary(btnUpdate);
+        btnUpdate.setOnAction(e -> {
+            Movie sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) {
+                showAlert("Select Movie", "Select a movie row first.");
+                return;
+            }
+            try {
+                sel.setTitle(tfTitle.getText().trim());
+                sel.setCategory(tfCat.getText().trim());
+                sel.setDirector(tfDir.getText().trim());
+                sel.setLanguage(tfLang.getText().trim());
+                sel.setDuration(Double.parseDouble(tfDur.getText().trim()));
+                sel.setReleaseYear(Long.parseLong(tfYear.getText().trim()));
+                sel.setAverageRating(Double.parseDouble(tfRate.getText().trim()));
+                runBg(() -> {
+                    try {
+                        movieDAO.update(sel);
+                        cacheMovies = movieDAO.getAll();
+                        cacheScreenings = screeningDAO.getAll();
+                        Platform.runLater(() -> filterMovies(table, tfSearch.getText()));
+                        showToast("Movie updated!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Check numeric fields.");
+            }
+        });
+
+        Button btnDel = new Button("Delete");
+        UiTheme.styleDanger(btnDel);
+        btnDel.setOnAction(e -> {
+            Movie sel = table.getSelectionModel().getSelectedItem();
+            if (sel != null) {
+                runBg(() -> {
+                    try {
+                        movieDAO.delete(sel.getMovieId());
+                        cacheMovies = movieDAO.getAll();
+                        Platform.runLater(() -> filterMovies(table, tfSearch.getText()));
+                        showToast("Movie deleted!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Cannot Delete", "Movie is linked to screenings."));
+                    }
+                });
+            }
+        });
+
+        tfSearch.setOnKeyReleased(e -> filterMovies(table, tfSearch.getText()));
+
+        HBox form = new HBox(8, tfTitle, tfCat, tfDir, tfLang, tfDur, tfYear, tfRate, btnAdd, btnUpdate, btnDel);
+        VBox.setVgrow(table, Priority.ALWAYS);
+        box.getChildren().addAll(tfSearch, form, table);
+        return box;
+    }
+
+    private void filterMovies(TableView<Movie> table, String q) {
+        String s = q == null ? "" : q.trim().toLowerCase();
+        List<Movie> list = s.isEmpty() ? cacheMovies : cacheMovies.stream()
+                .filter(m -> (m.getTitle() != null && m.getTitle().toLowerCase().contains(s))
+                        || (m.getDirector() != null && m.getDirector().toLowerCase().contains(s))
+                        || (m.getCategory() != null && m.getCategory().toLowerCase().contains(s)))
+                .collect(Collectors.toList());
+        table.setItems(FXCollections.observableArrayList(list));
+    }
+
+    // Screenings view (with Update & auto End-Time calculation)
+    private Node buildScreeningsView() {
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(20));
+
+        TableView<Screening> table = new TableView<>();
+        UiTheme.styleTable(table);
+        table.getColumns().addAll(
+                col("ID", "screeningId", 55),
+                col("Movie Title", "movieTitle", 220),
+                col("Hall #", "hallId", 70),
+                col("Price ($)", "ticketPrice", 85),
+                col("Format", "screeningType", 100),
+                col("Resolution", "screeningResolution", 85),
+                col("Start Time", "startTime", 95),
+                col("End Time", "endTime", 95)
+        );
+        table.setItems(FXCollections.observableArrayList(cacheScreenings));
+
+        ComboBox<Movie> cbMovie = combo(185);
+        cbMovie.setPromptText("Select Movie");
+        cbMovie.setItems(FXCollections.observableArrayList(cacheMovies));
+        cbMovie.setConverter(new StringConverter<>() {
+            @Override public String toString(Movie m) { return m == null ? "" : m.getTitle(); }
+            @Override public Movie fromString(String s) { return null; }
+        });
+
+        ComboBox<Long> cbHall = combo(115);
+        cbHall.setPromptText("Hall");
+        cbHall.setItems(FXCollections.observableArrayList(cacheHalls));
+        cbHall.setConverter(new StringConverter<>() {
+            @Override public String toString(Long h) { return h == null ? "" : "Hall " + h; }
+            @Override public Long fromString(String s) { return null; }
+        });
+        if (!cacheHalls.isEmpty()) cbHall.setValue(cacheHalls.get(0));
+
+        ComboBox<String> cbFormat = combo(110);
+        cbFormat.setItems(FXCollections.observableArrayList("2D", "3D", "IMAX 2D", "IMAX 3D", "4DX"));
+        cbFormat.setValue("2D");
+
+        TextField tfPrice = field("Price ($)");
+        tfPrice.setPrefWidth(85);
+        TextField tfStart = field("Start 18:00");
+        tfStart.setPrefWidth(95);
+        TextField tfEnd = field("End 20:15");
+        tfEnd.setPrefWidth(95);
+
+        Runnable autoEnd = () -> {
+            try {
+                Movie m = cbMovie.getValue();
+                LocalTime st = LocalTime.parse(tfStart.getText().trim());
+                int mins = (m != null && m.getDuration() > 0) ? (int) m.getDuration() + 15 : 135;
+                tfEnd.setText(st.plusMinutes(mins).withSecond(0).toString());
+            } catch (Exception ignored) {}
+        };
+        cbMovie.setOnAction(e -> autoEnd.run());
+        tfStart.setOnKeyReleased(e -> autoEnd.run());
+
+        table.getSelectionModel().selectedItemProperty().addListener((o, ov, sel) -> {
+            if (sel == null) return;
+            cacheMovies.stream().filter(m -> m.getMovieId() == sel.getMovieId()).findFirst().ifPresent(cbMovie::setValue);
+            cbHall.setValue(sel.getHallId());
+            if (sel.getScreeningType() != null) cbFormat.setValue(sel.getScreeningType());
+            tfPrice.setText(String.valueOf(sel.getTicketPrice()));
+            if (sel.getStartTime() != null) tfStart.setText(sel.getStartTime().withSecond(0).toString());
+            if (sel.getEndTime() != null) tfEnd.setText(sel.getEndTime().withSecond(0).toString());
+        });
+
+        Button btnAdd = new Button("Add");
+        UiTheme.stylePrimary(btnAdd);
+        btnAdd.setOnAction(e -> {
+            Movie m = cbMovie.getValue();
+            Long h = cbHall.getValue();
+            if (m == null || h == null) {
+                showAlert("Validation", "Select a movie and a hall.");
+                return;
+            }
+            try {
+                double pr = Double.parseDouble(tfPrice.getText().trim());
+                LocalTime st = LocalTime.parse(tfStart.getText().trim());
+                LocalTime en = LocalTime.parse(tfEnd.getText().trim());
+                runBg(() -> {
+                    try {
+                        screeningDAO.insert(m.getMovieId(), h, pr, cbFormat.getValue(), 4096, st, en);
+                        cacheScreenings = screeningDAO.getAll();
+                        Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(cacheScreenings)));
+                        showToast("Screening scheduled!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Enter valid price and HH:MM times (e.g. 18:00).");
+            }
+        });
+
+        Button btnUpdate = new Button("Update");
+        UiTheme.styleSecondary(btnUpdate);
+        btnUpdate.setOnAction(e -> {
+            Screening sel = table.getSelectionModel().getSelectedItem();
+            Movie m = cbMovie.getValue();
+            Long h = cbHall.getValue();
+            if (sel == null || m == null || h == null) {
+                showAlert("Select Row", "Select a screening row to update.");
+                return;
+            }
+            try {
+                double pr = Double.parseDouble(tfPrice.getText().trim());
+                LocalTime st = LocalTime.parse(tfStart.getText().trim());
+                LocalTime en = LocalTime.parse(tfEnd.getText().trim());
+                runBg(() -> {
+                    try {
+                        screeningDAO.update(sel.getScreeningId(), m.getMovieId(), h, pr, cbFormat.getValue(), 4096, st, en);
+                        cacheScreenings = screeningDAO.getAll();
+                        Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(cacheScreenings)));
+                        showToast("Screening updated!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Enter valid price and HH:MM times.");
+            }
+        });
+
+        Button btnDel = new Button("Delete");
+        UiTheme.styleDanger(btnDel);
+        btnDel.setOnAction(e -> {
+            Screening sel = table.getSelectionModel().getSelectedItem();
+            if (sel != null) {
+                runBg(() -> {
+                    try {
+                        screeningDAO.delete(sel.getScreeningId());
+                        cacheScreenings = screeningDAO.getAll();
+                        Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(cacheScreenings)));
+                        showToast("Screening removed!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Cannot Delete", "Tickets exist for this screening."));
+                    }
+                });
+            }
+        });
+
+        HBox form = new HBox(8, cbMovie, cbHall, cbFormat, tfPrice, tfStart, tfEnd, btnAdd, btnUpdate, btnDel);
+        VBox.setVgrow(table, Priority.ALWAYS);
+        box.getChildren().addAll(form, table);
+        return box;
+    }
+
+    // Bookings & Seats + Multi-Seat + Multi-Snack Cart (no button truncation, no seat FK bug)
+    private Node buildBookingsView() {
+        VBox box = new VBox(10);
+        box.setPadding(new Insets(16));
+
+        ComboBox<Customer> cbCustomer = combo(205);
+        cbCustomer.setPromptText("Select Customer");
+        cbCustomer.setItems(FXCollections.observableArrayList(cacheCustomers));
+        cbCustomer.setConverter(new StringConverter<>() {
+            @Override public String toString(Customer c) { return c == null ? "" : c.getCustomerId() + " - " + c.getCustomerName(); }
+            @Override public Customer fromString(String s) { return null; }
+        });
+
+        ComboBox<Screening> cbScreening = combo(295);
+        cbScreening.setPromptText("Select Screening");
+        cbScreening.setItems(FXCollections.observableArrayList(cacheScreenings));
+        cbScreening.setConverter(new StringConverter<>() {
+            @Override public String toString(Screening s) {
+                return s == null ? "" : s.getMovieTitle() + " | Hall " + s.getHallId() + " | " + s.getStartTime() + " ($" + s.getTicketPrice() + ")";
+            }
+            @Override public Screening fromString(String s) { return null; }
+        });
+
+        CheckBox chkDiscount = new CheckBox("Student 10% Off");
+        chkDiscount.setMinWidth(Region.USE_PREF_SIZE);
+
+        ComboBox<Snack> cbSnack = combo(195);
+        cbSnack.setPromptText("Pick Snack");
+        cbSnack.setItems(FXCollections.observableArrayList(cacheSnacks));
+        cbSnack.setConverter(new StringConverter<>() {
+            @Override public String toString(Snack sn) { return sn == null ? "" : sn.getSnackName() + " ($" + sn.getPrice() + ")"; }
+            @Override public Snack fromString(String s) { return null; }
+        });
+
+        Spinner<Integer> spQty = new Spinner<>(1, 20, 1);
+        spQty.setPrefWidth(70);
+
+        // Multi-snack cart & Multi-seat map
+        Map<Long, Integer> snackCart = new LinkedHashMap<>();
+        Map<String, int[]> selectedSeats = new LinkedHashMap<>();
+
+        Label lblCart = new Label("Snacks Cart: Empty");
+        lblCart.setStyle("-fx-text-fill: #555555;");
+
+        Label lblSeat = new Label("Seats: None");
+        lblSeat.setStyle("-fx-font-weight: bold; -fx-text-fill: " + UiTheme.BURGUNDY + ";");
+        Label lblTotal = new Label("Total: $0.00");
+        lblTotal.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #2E2424;");
+
+        Runnable recalc = () -> {
+            double unitTicket = cbScreening.getValue() != null ? cbScreening.getValue().getTicketPrice() : 0.0;
+            int ticketCount = Math.max(1, selectedSeats.size());
+            double ticketsSum = cbScreening.getValue() != null ? unitTicket * ticketCount : 0.0;
+
+            double snTotal = 0.0;
+            List<String> items = new ArrayList<>();
+            for (Map.Entry<Long, Integer> entry : snackCart.entrySet()) {
+                Snack match = cacheSnacks.stream().filter(x -> x.getSnackId() == entry.getKey()).findFirst().orElse(null);
+                if (match != null) {
+                    snTotal += match.getPrice() * entry.getValue();
+                    items.add(entry.getValue() + "x " + match.getSnackName());
+                }
+            }
+            lblCart.setText(items.isEmpty() ? "Snacks Cart: Empty" : "Snacks Cart: " + String.join(", ", items));
+            lblSeat.setText(selectedSeats.isEmpty() ? "Seats: None" : "Seats: " + String.join(", ", selectedSeats.keySet()));
+
+            double total = ticketsSum + snTotal;
+            if (chkDiscount.isSelected()) total *= 0.9;
+            lblTotal.setText(String.format(Locale.US, "Total: $%.2f", total));
+        };
+
+        Button btnAddSnack = new Button("+ Add Snack");
+        UiTheme.styleLight(btnAddSnack);
+        btnAddSnack.setOnAction(e -> {
+            Snack sn = cbSnack.getValue();
+            if (sn == null) return;
+            snackCart.merge(sn.getSnackId(), spQty.getValue(), Integer::sum);
+            recalc.run();
+        });
+
+        Button btnClearSnack = new Button("Clear Cart");
+        UiTheme.styleLight(btnClearSnack);
+        btnClearSnack.setOnAction(e -> {
+            snackCart.clear();
+            recalc.run();
+        });
+
+        GridPane seatGrid = new GridPane();
+        seatGrid.setHgap(6);
+        seatGrid.setVgap(6);
+        seatGrid.setPadding(new Insets(6));
+
+        Runnable refreshSeats = () -> {
+            Screening sc = cbScreening.getValue();
+            Platform.runLater(() -> {
+                seatGrid.getChildren().clear();
+                selectedSeats.clear();
+                lblSeat.setText("Seats: None");
+            });
+            if (sc == null) return;
+            runBg(() -> {
+                Set<String> booked = new HashSet<>();
+                try {
+                    booked = bookingDAO.getBookedSeatLabels(sc.getScreeningId());
+                } catch (Exception ignored) {}
+                Set<String> finalBooked = booked;
+                Platform.runLater(() -> {
+                    seatGrid.getChildren().clear();
+                    String[] rows = {"A", "B", "C", "D"};
+                    for (int r = 0; r < rows.length; r++) {
+                        final int rowNum = r + 1;
+                        for (int c = 1; c <= 8; c++) {
+                            final int colNum = c;
+                            String label = rows[r] + c;
+                            Button sb = new Button(label);
+                            sb.setPrefSize(48, 28);
+                            if (finalBooked.contains(label)) {
+                                sb.setDisable(true);
+                                sb.setStyle("-fx-background-color: #B8ABA0; -fx-text-fill: #FFFFFF; -fx-background-radius: 5;");
+                            } else {
+                                sb.setStyle("-fx-background-color: #EDE6DC; -fx-text-fill: #2E2424; -fx-background-radius: 5; -fx-cursor: hand;");
+                                sb.setOnAction(ev -> {
+                                    if (selectedSeats.containsKey(label)) {
+                                        selectedSeats.remove(label);
+                                        sb.setStyle("-fx-background-color: #EDE6DC; -fx-text-fill: #2E2424; -fx-background-radius: 5; -fx-cursor: hand;");
+                                    } else {
+                                        selectedSeats.put(label, new int[]{rowNum, colNum});
+                                        sb.setStyle("-fx-background-color: " + UiTheme.BURGUNDY + "; -fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-background-radius: 5; -fx-cursor: hand;");
+                                    }
+                                    recalc.run();
+                                });
+                            }
+                            seatGrid.add(sb, c - 1, r);
+                        }
+                    }
+                });
+            });
+        };
+
+        cbScreening.setOnAction(e -> { refreshSeats.run(); recalc.run(); });
+        chkDiscount.setOnAction(e -> recalc.run());
+
+        TableView<Booking> table = new TableView<>();
+        UiTheme.styleTable(table);
+        table.getColumns().addAll(
+                col("Booking #", "bookingId", 75),
+                col("Customer", "customerName", 145),
+                col("Movie", "movieTitle", 160),
+                col("Seats", "seatLabel", 90),
+                col("Snacks", "snacksText", 185),
+                col("Total ($)", "totalPrice", 90),
+                col("Date / Time", "formattedTime", 135)
+        );
+        table.setItems(FXCollections.observableArrayList(cacheBookings));
+
+        TextField tfSearch = field("Search booking / customer...");
+        tfSearch.setPrefWidth(175);
+        tfSearch.setOnKeyReleased(e -> filterBookings(table, tfSearch.getText()));
+
+        Button btnBook = new Button("Confirm Booking");
+        UiTheme.stylePrimary(btnBook);
+        btnBook.setOnAction(e -> {
+            Customer cu = cbCustomer.getValue();
+            Screening sc = cbScreening.getValue();
+            if (cu == null || sc == null) {
+                showAlert("Validation", "Select both a Customer and a Screening.");
+                return;
+            }
+            if (selectedSeats.isEmpty()) {
+                showAlert("Select Seat", "Please select at least one seat from the Hall Seat Map.");
+                return;
+            }
+            double unitTicket = sc.getTicketPrice();
+            double ticketsSum = unitTicket * selectedSeats.size();
+            double snTotal = 0.0;
+            for (Map.Entry<Long, Integer> entry : snackCart.entrySet()) {
+                Snack match = cacheSnacks.stream().filter(x -> x.getSnackId() == entry.getKey()).findFirst().orElse(null);
+                if (match != null) snTotal += match.getPrice() * entry.getValue();
+            }
+            double total = ticketsSum + snTotal;
+            if (chkDiscount.isSelected()) total *= 0.9;
+            double finalTotal = Math.round(total * 100.0) / 100.0;
+
+            Map<Long, Integer> cartCopy = new LinkedHashMap<>(snackCart);
+            List<int[]> seatsCopy = new ArrayList<>(selectedSeats.values());
+
+            runBg(() -> {
+                try {
+                    long newId = bookingDAO.createFullBooking(cu.getCustomerId(), sc.getScreeningId(),
+                            sc.getHallId(), seatsCopy, unitTicket, cartCopy, finalTotal);
+                    cacheBookings = bookingDAO.getAll();
+                    cacheSnacks = snackDAO.getAll();
+                    Platform.runLater(() -> {
+                        snackCart.clear();
+                        selectedSeats.clear();
+                        filterBookings(table, tfSearch.getText());
+                        recalc.run();
+                        refreshSeats.run();
+                    });
+                    showToast("Booking #" + newId + " confirmed!");
+                } catch (Exception ex) {
+                    Platform.runLater(() -> showAlert("Booking Error", ex.getMessage()));
+                }
+            });
+        });
+
+        Button btnTicket = new Button("Print Ticket");
+        UiTheme.styleSecondary(btnTicket);
+        btnTicket.setOnAction(e -> {
+            Booking sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) {
+                showAlert("Select Booking", "Select a booking row to print its ticket.");
+                return;
+            }
+            runBg(() -> {
+                try {
+                    ReportManager.openTicketReceipt(sel.getBookingId());
+                } catch (Exception ex) {
+                    Platform.runLater(() -> showAlert("Ticket Error", ex.getMessage()));
+                }
+            });
+        });
+
+        Button btnInvoice = new Button("Print Invoice");
+        UiTheme.styleLight(btnInvoice);
+        btnInvoice.setOnAction(e -> {
+            Booking sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) {
+                showAlert("Select Booking", "Select a booking row to print its invoice.");
+                return;
+            }
+            runBg(() -> {
+                try {
+                    ReportManager.openBookingInvoice(sel.getBookingId());
+                } catch (Exception ex) {
+                    Platform.runLater(() -> showAlert("Invoice Error", ex.getMessage()));
+                }
+            });
+        });
+
+        Button btnDel = new Button("Cancel / Delete");
+        UiTheme.styleDanger(btnDel);
+        btnDel.setOnAction(e -> {
+            Booking sel = table.getSelectionModel().getSelectedItem();
+            if (sel != null) {
+                runBg(() -> {
+                    try {
+                        bookingDAO.delete(sel.getBookingId());
+                        cacheBookings = bookingDAO.getAll();
+                        Platform.runLater(() -> {
+                            filterBookings(table, tfSearch.getText());
+                            refreshSeats.run();
+                        });
+                        showToast("Booking cancelled!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            }
+        });
+
+        HBox row1 = new HBox(10, cbCustomer, cbScreening, chkDiscount);
+        row1.setAlignment(Pos.CENTER_LEFT);
+        HBox row2 = new HBox(10, cbSnack, spQty, btnAddSnack, btnClearSnack, lblCart);
+        row2.setAlignment(Pos.CENTER_LEFT);
+        HBox row3 = new HBox(10, lblSeat, lblTotal, btnBook, btnTicket, btnInvoice, btnDel, tfSearch);
+        row3.setAlignment(Pos.CENTER_LEFT);
+
+        VBox seatCard = wrapCard(new VBox(4, new Label("Hall Seat Map (Click one or more available seats)"), seatGrid));
+        VBox.setVgrow(table, Priority.ALWAYS);
+        box.getChildren().addAll(row1, row2, row3, seatCard, table);
+        return box;
+    }
+
+    private void filterBookings(TableView<Booking> table, String q) {
+        String s = q == null ? "" : q.trim().toLowerCase();
+        List<Booking> list = s.isEmpty() ? cacheBookings : cacheBookings.stream()
+                .filter(b -> String.valueOf(b.getBookingId()).contains(s)
+                        || b.getCustomerName().toLowerCase().contains(s)
+                        || b.getMovieTitle().toLowerCase().contains(s)
+                        || b.getSeatLabel().toLowerCase().contains(s))
+                .collect(Collectors.toList());
+        table.setItems(FXCollections.observableArrayList(list));
+    }
+
+    // Customers view
+    private Node buildCustomersView() {
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(20));
+
+        TableView<Customer> table = new TableView<>();
+        UiTheme.styleTable(table);
+        table.getColumns().addAll(
+                col("ID", "customerId", 65),
+                col("Name", "customerName", 210),
+                col("Gender", "gender", 95),
+                col("Birthdate", "birthdate", 125),
+                col("Phone", "customerPhone", 160)
+        );
+        table.setItems(FXCollections.observableArrayList(cacheCustomers));
+
+        TextField tfSearch = field("Search name/phone...");
+        tfSearch.setPrefWidth(220);
+        TextField tfName = field("Customer Name");
+        ComboBox<String> cbGender = combo(105);
+        cbGender.setItems(FXCollections.observableArrayList("male", "female"));
+        cbGender.setValue("male");
+        DatePicker dpBirth = new DatePicker(LocalDate.of(2000, 1, 1));
+        UiTheme.styleInput(dpBirth);
+        TextField tfPhone = field("Phone");
+
+        table.getSelectionModel().selectedItemProperty().addListener((o, ov, sel) -> {
+            if (sel != null) {
+                tfName.setText(sel.getCustomerName());
+                cbGender.setValue(sel.getGender());
+                if (sel.getBirthdate() != null) dpBirth.setValue(sel.getBirthdate());
+                tfPhone.setText(sel.getCustomerPhone());
+            }
+        });
+
+        Button btnAdd = new Button("Add");
+        UiTheme.stylePrimary(btnAdd);
+        btnAdd.setOnAction(e -> {
+            if (tfName.getText().trim().isEmpty()) {
+                showAlert("Validation", "Customer name is required.");
+                return;
+            }
+            Customer cu = new Customer(0, tfName.getText().trim(), cbGender.getValue(), dpBirth.getValue(), tfPhone.getText().trim());
+            runBg(() -> {
+                try {
+                    customerDAO.insert(cu);
+                    cacheCustomers = customerDAO.getAll();
+                    Platform.runLater(() -> filterCustomers(table, tfSearch.getText()));
+                    showToast("Customer added!");
+                } catch (Exception ex) {
+                    Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                }
+            });
+        });
+
+        Button btnUpdate = new Button("Update");
+        UiTheme.styleSecondary(btnUpdate);
+        btnUpdate.setOnAction(e -> {
+            Customer sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) return;
+            sel.setCustomerName(tfName.getText().trim());
+            sel.setGender(cbGender.getValue());
+            sel.setBirthdate(dpBirth.getValue());
+            sel.setCustomerPhone(tfPhone.getText().trim());
+            runBg(() -> {
+                try {
+                    customerDAO.update(sel);
+                    cacheCustomers = customerDAO.getAll();
+                    cacheBookings = bookingDAO.getAll();
+                    Platform.runLater(() -> filterCustomers(table, tfSearch.getText()));
+                    showToast("Customer updated!");
+                } catch (Exception ex) {
+                    Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                }
+            });
+        });
+
+        Button btnDel = new Button("Delete");
+        UiTheme.styleDanger(btnDel);
+        btnDel.setOnAction(e -> {
+            Customer sel = table.getSelectionModel().getSelectedItem();
+            if (sel != null) {
+                runBg(() -> {
+                    try {
+                        customerDAO.delete(sel.getCustomerId());
+                        cacheCustomers = customerDAO.getAll();
+                        Platform.runLater(() -> filterCustomers(table, tfSearch.getText()));
+                        showToast("Customer deleted!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Cannot Delete", "Customer has existing bookings."));
+                    }
+                });
+            }
+        });
+
+        tfSearch.setOnKeyReleased(e -> filterCustomers(table, tfSearch.getText()));
+
+        HBox form = new HBox(8, tfName, cbGender, dpBirth, tfPhone, btnAdd, btnUpdate, btnDel);
+        VBox.setVgrow(table, Priority.ALWAYS);
+        box.getChildren().addAll(tfSearch, form, table);
+        return box;
+    }
+
+    private void filterCustomers(TableView<Customer> table, String q) {
+        String s = q == null ? "" : q.trim().toLowerCase();
+        List<Customer> list = s.isEmpty() ? cacheCustomers : cacheCustomers.stream()
+                .filter(c -> (c.getCustomerName() != null && c.getCustomerName().toLowerCase().contains(s))
+                        || (c.getCustomerPhone() != null && c.getCustomerPhone().contains(s)))
+                .collect(Collectors.toList());
+        table.setItems(FXCollections.observableArrayList(list));
+    }
+
+    // Clerks view (with Shift Period, Monthly Salary, Search, Add / Update / Delete)
+    private Node buildClerksView() {
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(20));
+
+        TableView<Clerk> table = new TableView<>();
+        UiTheme.styleTable(table);
+        table.getColumns().addAll(
+                col("ID", "clerkId", 55),
+                col("Name", "clerkName", 170),
+                col("Gender", "clerkGender", 80),
+                col("Address", "clerkAddress", 190),
+                col("Birthdate", "clerkBirthDate", 110),
+                col("Work Shift", "shiftPeriod", 130),
+                col("Salary ($/mo)", "monthlySalary", 105)
+        );
+        table.setItems(FXCollections.observableArrayList(cacheClerks));
+
+        TextField tfSearch = field("Search clerk name/address...");
+        tfSearch.setPrefWidth(220);
+
+        TextField tfName = field("Clerk Name");
+        ComboBox<String> cbGender = combo(105);
+        cbGender.setItems(FXCollections.observableArrayList("male", "female"));
+        cbGender.setValue("male");
+        TextField tfAddr = field("Address");
+        tfAddr.setPrefWidth(160);
+        DatePicker dpBirth = new DatePicker(LocalDate.of(1998, 1, 1));
+        UiTheme.styleInput(dpBirth);
+        TextField tfShift = field("Shift 08:00");
+        tfShift.setPrefWidth(95);
+
+        table.getSelectionModel().selectedItemProperty().addListener((o, ov, sel) -> {
+            if (sel != null) {
+                tfName.setText(sel.getClerkName());
+                cbGender.setValue(sel.getClerkGender());
+                tfAddr.setText(sel.getClerkAddress());
+                if (sel.getClerkBirthDate() != null) dpBirth.setValue(sel.getClerkBirthDate());
+                if (sel.getShift() != null) tfShift.setText(sel.getShift().withSecond(0).toString());
+            }
+        });
+
+        tfSearch.setOnKeyReleased(e -> {
+            String q = tfSearch.getText().trim().toLowerCase();
+            List<Clerk> list = q.isEmpty() ? cacheClerks : cacheClerks.stream()
+                    .filter(c -> c.getClerkName().toLowerCase().contains(q) || c.getClerkAddress().toLowerCase().contains(q))
+                    .collect(Collectors.toList());
+            table.setItems(FXCollections.observableArrayList(list));
+        });
+
+        Button btnAdd = new Button("Add");
+        UiTheme.stylePrimary(btnAdd);
+        btnAdd.setOnAction(e -> {
+            if (tfName.getText().trim().isEmpty()) {
+                showAlert("Validation", "Clerk name is required.");
+                return;
+            }
+            try {
+                Clerk ck = new Clerk(0, tfName.getText().trim(), cbGender.getValue(), tfAddr.getText().trim(),
+                        dpBirth.getValue(), LocalTime.parse(tfShift.getText().trim()));
+                runBg(() -> {
+                    try {
+                        clerkDAO.insert(ck);
+                        cacheClerks = clerkDAO.getAll();
+                        Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(cacheClerks)));
+                        showToast("Clerk added!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Shift time must be HH:MM (e.g. 08:00).");
+            }
+        });
+
+        Button btnUpdate = new Button("Update");
+        UiTheme.styleSecondary(btnUpdate);
+        btnUpdate.setOnAction(e -> {
+            Clerk sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) return;
+            try {
+                sel.setClerkName(tfName.getText().trim());
+                sel.setClerkGender(cbGender.getValue());
+                sel.setClerkAddress(tfAddr.getText().trim());
+                sel.setClerkBirthDate(dpBirth.getValue());
+                sel.setShift(LocalTime.parse(tfShift.getText().trim()));
+                runBg(() -> {
+                    try {
+                        clerkDAO.update(sel);
+                        cacheClerks = clerkDAO.getAll();
+                        Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(cacheClerks)));
+                        showToast("Clerk updated!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Shift time must be HH:MM (e.g. 08:00).");
+            }
+        });
+
+        Button btnDel = new Button("Delete");
+        UiTheme.styleDanger(btnDel);
+        btnDel.setOnAction(e -> {
+            Clerk sel = table.getSelectionModel().getSelectedItem();
+            if (sel != null) {
+                runBg(() -> {
+                    try {
+                        clerkDAO.delete(sel.getClerkId());
+                        cacheClerks = clerkDAO.getAll();
+                        Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(cacheClerks)));
+                        showToast("Clerk deleted!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            }
+        });
+
+        HBox form = new HBox(8, tfName, cbGender, tfAddr, dpBirth, tfShift, btnAdd, btnUpdate, btnDel);
+        VBox.setVgrow(table, Priority.ALWAYS);
+        box.getChildren().addAll(tfSearch, form, table);
+        return box;
+    }
+
+    // Snacks view
+    private Node buildSnacksView() {
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(20));
+
+        TableView<Snack> table = new TableView<>();
+        UiTheme.styleTable(table);
+        table.getColumns().addAll(
+                col("ID", "snackId", 65),
+                col("Snack Name", "snackName", 240),
+                col("Category", "category", 150),
+                col("Price ($)", "price", 110)
+        );
+        table.setItems(FXCollections.observableArrayList(cacheSnacks));
+
+        TextField tfSearch = field("Search snack...");
+        tfSearch.setPrefWidth(220);
+        TextField tfName = field("Snack Name");
+        TextField tfCat = field("Category");
+        TextField tfPrice = field("Price ($)");
+
+        tfSearch.setOnKeyReleased(e -> {
+            String q = tfSearch.getText().trim().toLowerCase();
+            List<Snack> list = q.isEmpty() ? cacheSnacks : cacheSnacks.stream()
+                    .filter(s -> s.getSnackName().toLowerCase().contains(q)
+                            || (s.getCategory() != null && s.getCategory().toLowerCase().contains(q)))
+                    .collect(Collectors.toList());
+            table.setItems(FXCollections.observableArrayList(list));
+        });
+
+        table.getSelectionModel().selectedItemProperty().addListener((o, ov, sel) -> {
+            if (sel != null) {
+                tfName.setText(sel.getSnackName());
+                tfCat.setText(sel.getCategory());
+                tfPrice.setText(String.valueOf(sel.getPrice()));
+            }
+        });
+
+        Button btnAdd = new Button("Add");
+        UiTheme.stylePrimary(btnAdd);
+        btnAdd.setOnAction(e -> {
+            try {
+                Snack s = new Snack(0, tfName.getText().trim(), tfCat.getText().trim(), Double.parseDouble(tfPrice.getText().trim()));
+                runBg(() -> {
+                    try {
+                        snackDAO.insert(s);
+                        cacheSnacks = snackDAO.getAll();
+                        Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(cacheSnacks)));
+                        showToast("Snack added!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Enter a valid number for price.");
+            }
+        });
+
+        Button btnUpdate = new Button("Update");
+        UiTheme.styleSecondary(btnUpdate);
+        btnUpdate.setOnAction(e -> {
+            Snack sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) return;
+            try {
+                sel.setSnackName(tfName.getText().trim());
+                sel.setCategory(tfCat.getText().trim());
+                sel.setPrice(Double.parseDouble(tfPrice.getText().trim()));
+                runBg(() -> {
+                    try {
+                        snackDAO.update(sel);
+                        cacheSnacks = snackDAO.getAll();
+                        Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(cacheSnacks)));
+                        showToast("Snack updated!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Invalid price.");
+            }
+        });
+
+        Button btnDel = new Button("Delete");
+        UiTheme.styleDanger(btnDel);
+        btnDel.setOnAction(e -> {
+            Snack sel = table.getSelectionModel().getSelectedItem();
+            if (sel != null) {
+                runBg(() -> {
+                    try {
+                        snackDAO.delete(sel.getSnackId());
+                        cacheSnacks = snackDAO.getAll();
+                        Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(cacheSnacks)));
+                        showToast("Snack deleted!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Cannot Delete", "Snack is linked to existing orders."));
+                    }
+                });
+            }
+        });
+
+        HBox form = new HBox(8, tfName, tfCat, tfPrice, btnAdd, btnUpdate, btnDel);
+        VBox.setVgrow(table, Priority.ALWAYS);
+        box.getChildren().addAll(tfSearch, form, table);
+        return box;
+    }
+
+    // Reports view (5 JasperReports + FileChooser Save)
+    private Node buildReportsView() {
+        VBox wrap = new VBox(14);
+        wrap.setPadding(new Insets(20));
+
+        wrap.getChildren().addAll(
+                reportCard("Bookings & Revenue Report", "All bookings, customer names, totals, and grand revenue.",
+                        "/reports/bookings_report.jrxml", "bookings_report.pdf"),
+                reportCard("Revenue by Movie Report", "Tickets sold and box office revenue grouped per movie.",
+                        "/reports/movie_revenue_report.jrxml", "movie_revenue_report.pdf"),
+                reportCard("Daily Screenings Schedule", "Showtimes, halls, formats, and ticket prices.",
+                        "/reports/schedule_report.jrxml", "schedule_report.pdf"),
+                reportCard("Movies Catalog Report", "Full movie list with categories, directors, years, and average rating.",
+                        "/reports/movies_report.jrxml", "movies_report.pdf"),
+                reportCard("Snacks Menu & Sales Report", "Snack items, categories, prices, and concession sales summary.",
+                        "/reports/snacks_report.jrxml", "snacks_report.pdf")
+        );
+        ScrollPane sp = new ScrollPane(wrap);
+        sp.setFitToWidth(true);
+        sp.setStyle("-fx-background-color: transparent;");
+        return sp;
+    }
+
+    private HBox reportCard(String title, String desc, String jrxml, String defaultName) {
+        VBox info = new VBox(4);
+        Label t = new Label(title);
+        t.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #2E2424;");
+        Label d = new Label(desc);
+        d.setStyle("-fx-text-fill: #6B5E58;");
+        info.getChildren().addAll(t, d);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button btnPreview = new Button("Preview & Print");
+        UiTheme.stylePrimary(btnPreview);
+        btnPreview.setOnAction(e -> runBg(() -> {
+            try {
+                ReportManager.openReport(jrxml, title);
+            } catch (Exception ex) {
+                Platform.runLater(() -> showAlert("Report Error", ex.getMessage()));
+            }
+        }));
+
+        Button btnExport = new Button("Save PDF...");
+        UiTheme.styleSecondary(btnExport);
+        btnExport.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Save PDF Report");
+            fc.setInitialFileName(defaultName);
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF Files", "*.pdf"));
+            File file = fc.showSaveDialog(mainStage);
+            if (file == null) return;
+            runBg(() -> {
+                try {
+                    ReportManager.exportPdf(jrxml, file.getAbsolutePath());
+                    showToast("Saved: " + file.getName());
+                } catch (Exception ex) {
+                    Platform.runLater(() -> showAlert("Export Error", ex.getMessage()));
+                }
+            });
+        });
+
+        HBox card = new HBox(12, info, spacer, btnPreview, btnExport);
+        card.setAlignment(Pos.CENTER_LEFT);
+        card.setPrefWidth(860);
+        UiTheme.styleCard(card);
+        return card;
+    }
+
+    private <T> TableColumn<T, Object> col(String title, String prop, double width) {
+        TableColumn<T, Object> c = new TableColumn<>(title);
+        c.setCellValueFactory(new PropertyValueFactory<>(prop));
+        c.setPrefWidth(width);
+        return c;
+    }
+
+    private TextField field(String prompt) {
+        TextField tf = new TextField();
+        tf.setPromptText(prompt);
+        tf.setPrefWidth(125);
+        UiTheme.styleInput(tf);
+        return tf;
+    }
+
+    private <T> ComboBox<T> combo(double width) {
+        ComboBox<T> cb = new ComboBox<>();
+        cb.setPrefWidth(width);
+        UiTheme.styleInput(cb);
+        return cb;
+    }
+
+    private void showAlert(String title, String msg) {
+        Alert a = new Alert(Alert.AlertType.INFORMATION, msg, ButtonType.OK);
+        a.setHeaderText(title);
+        a.showAndWait();
     }
 
     public static void main(String[] args) {

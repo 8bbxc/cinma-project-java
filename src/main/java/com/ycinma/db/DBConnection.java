@@ -51,17 +51,20 @@ public class DBConnection {
         String ssl = get("DB_SSLMODE", "require");
 
         String url = "jdbc:postgresql://" + host + ":" + port + "/" + name
-                + "?sslmode=" + ssl + "&connectTimeout=6&socketTimeout=15&tcpKeepAlive=true";
+                + "?sslmode=" + ssl + "&connectTimeout=10&socketTimeout=20&tcpKeepAlive=true";
         sharedConn = DriverManager.getConnection(url, user, pass);
         return sharedConn;
     }
 
     public static boolean testConnection() {
-        try {
-            Connection c = getConnection();
-            return c != null && !c.isClosed();
-        } catch (SQLException e) {
-            return false;
+        for (int i = 0; i < 2; i++) {
+            try {
+                Connection c = getConnection();
+                if (c != null && !c.isClosed()) return true;
+            } catch (SQLException ignored) {
+                sharedConn = null;
+            }
         }
+        return false;
     }
 }

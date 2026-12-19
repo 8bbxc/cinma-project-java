@@ -37,7 +37,6 @@ public class MainApp extends Application {
     private Stage mainStage;
     private BorderPane root;
     private Label pageTitle;
-    private Label statusLabel;
     private Label toastLabel;
     private Button activeNav;
 
@@ -109,10 +108,6 @@ public class MainApp extends Application {
                 } catch (Exception ignored) {}
             }
             Platform.runLater(() -> {
-                statusLabel.setText(ok ? "Database: Connected" : "Database: Offline (check .env)");
-                statusLabel.setStyle(ok
-                        ? "-fx-text-fill: #2E6F40; -fx-font-weight: bold;"
-                        : "-fx-text-fill: #A13D3D; -fx-font-weight: bold;");
                 if (ok && "Dashboard".equals(pageTitle.getText())) {
                     switchView(navDash, "Dashboard", buildDashboardView());
                 }
@@ -199,10 +194,7 @@ public class MainApp extends Application {
         toastLabel.setVisible(false);
         toastLabel.setStyle("-fx-background-color: #2E6F40; -fx-text-fill: white; -fx-padding: 4 12 4 12; -fx-background-radius: 4; -fx-font-weight: bold;");
 
-        statusLabel = new Label("Connecting...");
-        statusLabel.setStyle("-fx-text-fill: #8A6D3B; -fx-font-weight: bold;");
-
-        bar.getChildren().addAll(pageTitle, spacer, toastLabel, statusLabel);
+        bar.getChildren().addAll(pageTitle, spacer, toastLabel);
         return bar;
     }
 

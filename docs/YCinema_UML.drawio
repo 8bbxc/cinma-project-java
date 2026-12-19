@@ -1,0 +1,91 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="YCinema UML Class Diagram" id="ycinma-uml-1">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="950">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="title" value="YCinema Management System - UML Class Diagram" style="text;html=1;fontSize=20;fontStyle=1;align=center;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="380" y="20" width="600" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- MainApp -->
+        <mxCell id="MainApp" value="&lt;b&gt;MainApp&lt;/b&gt;&lt;hr/&gt;- movieDAO: MovieDAO&lt;br/&gt;- customerDAO: CustomerDAO&lt;br/&gt;- screeningDAO: ScreeningDAO&lt;br/&gt;- bookingDAO: BookingDAO&lt;br/&gt;- snackDAO: SnackDAO&lt;br/&gt;- clerkDAO: ClerkDAO&lt;hr/&gt;+ start(Stage)&lt;br/&gt;+ buildDashboardView()&lt;br/&gt;+ buildMoviesView()&lt;br/&gt;+ buildScreeningsView()&lt;br/&gt;+ buildHallsView()&lt;br/&gt;+ buildBookingsView()&lt;br/&gt;+ buildCustomersView()&lt;br/&gt;+ buildClerksView()&lt;br/&gt;+ buildSnacksView()&lt;br/&gt;+ buildReportsView()" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=6;fillColor=#F6EBD8;strokeColor=#7A2E37;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="500" y="80" width="260" height="250" as="geometry" />
+        </mxCell>
+
+        <!-- UiTheme -->
+        <mxCell id="UiTheme" value="&lt;b&gt;UiTheme&lt;/b&gt;&lt;hr/&gt;+ BG_CREAM, BURGUNDY, GOLD&lt;hr/&gt;+ styleRoot(Pane)&lt;br/&gt;+ styleSidebar(VBox)&lt;br/&gt;+ styleNav(Button, boolean)&lt;br/&gt;+ styleCard(Region)&lt;br/&gt;+ stylePrimary/Secondary/Success()&lt;br/&gt;+ styleDanger/Light/Input/Table()" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=6;fillColor=#FAF7F2;strokeColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="100" y="100" width="240" height="150" as="geometry" />
+        </mxCell>
+
+        <!-- ReportManager -->
+        <mxCell id="ReportManager" value="&lt;b&gt;ReportManager&lt;/b&gt;&lt;hr/&gt;- CACHE: Map&amp;lt;String, JasperReport&amp;gt;&lt;hr/&gt;+ openReport(String, String)&lt;br/&gt;+ openTicketReceipt(long)&lt;br/&gt;+ openBookingInvoice(long)&lt;br/&gt;+ exportPdf(String, String)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=6;fillColor=#FAF7F2;strokeColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="920" y="100" width="250" height="130" as="geometry" />
+        </mxCell>
+
+        <!-- DBConnection -->
+        <mxCell id="DBConnection" value="&lt;b&gt;DBConnection&lt;/b&gt;&lt;hr/&gt;- env: Map&amp;lt;String, String&amp;gt;&lt;br/&gt;- sharedConn: Connection&lt;hr/&gt;+ getConnection(): Connection&lt;br/&gt;+ testConnection(): boolean" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=6;fillColor=#EDE6DC;strokeColor=#2E2424;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="515" y="610" width="230" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- DAOs row -->
+        <mxCell id="MovieDAO" value="&lt;b&gt;MovieDAO&lt;/b&gt;&lt;hr/&gt;+ getAll(): List&amp;lt;Movie&amp;gt;&lt;br/&gt;+ insert(Movie)&lt;br/&gt;+ update(Movie)&lt;br/&gt;+ delete(long)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#7A2E37;" vertex="1" parent="1">
+          <mxGeometry x="40" y="400" width="180" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="ScreeningDAO" value="&lt;b&gt;ScreeningDAO&lt;/b&gt;&lt;hr/&gt;+ getAll(): List&amp;lt;Screening&amp;gt;&lt;br/&gt;+ getHallIds(): List&amp;lt;Long&amp;gt;&lt;br/&gt;+ insert(...) / update(...)&lt;br/&gt;+ delete(long)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#7A2E37;" vertex="1" parent="1">
+          <mxGeometry x="240" y="400" width="190" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="BookingDAO" value="&lt;b&gt;BookingDAO&lt;/b&gt;&lt;hr/&gt;+ getAll(): List&amp;lt;Booking&amp;gt;&lt;br/&gt;+ getBookedSeatLabels(long)&lt;br/&gt;+ createFullBooking(...)&lt;br/&gt;+ setTicketStatus(long, bool)&lt;br/&gt;+ delete(long)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#7A2E37;" vertex="1" parent="1">
+          <mxGeometry x="450" y="400" width="200" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="CustomerDAO" value="&lt;b&gt;CustomerDAO&lt;/b&gt;&lt;hr/&gt;+ getAll(): List&amp;lt;Customer&amp;gt;&lt;br/&gt;+ insert(Customer)&lt;br/&gt;+ update(Customer)&lt;br/&gt;+ delete(long)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#7A2E37;" vertex="1" parent="1">
+          <mxGeometry x="670" y="400" width="190" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="ClerkDAO" value="&lt;b&gt;ClerkDAO&lt;/b&gt;&lt;hr/&gt;+ getAll(): List&amp;lt;Clerk&amp;gt;&lt;br/&gt;+ insert(Clerk)&lt;br/&gt;+ update(Clerk)&lt;br/&gt;+ delete(long)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#7A2E37;" vertex="1" parent="1">
+          <mxGeometry x="880" y="400" width="180" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="SnackDAO" value="&lt;b&gt;SnackDAO&lt;/b&gt;&lt;hr/&gt;+ getAll(): List&amp;lt;Snack&amp;gt;&lt;br/&gt;+ insert(Snack)&lt;br/&gt;+ update(Snack)&lt;br/&gt;+ delete(long)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#7A2E37;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="400" width="180" height="105" as="geometry" />
+        </mxCell>
+
+        <!-- Models row -->
+        <mxCell id="Movie" value="&lt;b&gt;Movie&lt;/b&gt;&lt;hr/&gt;- movieId, title, category&lt;br/&gt;- director, scriptAuthor&lt;br/&gt;- duration, ageRate&lt;br/&gt;- averageRating, releaseYear" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="770" width="185" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="Screening" value="&lt;b&gt;Screening&lt;/b&gt;&lt;hr/&gt;- screeningId, movieId, hallId&lt;br/&gt;- movieTitle, ticketPrice&lt;br/&gt;- screeningType, resolution&lt;br/&gt;- startTime, endTime" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="245" y="770" width="190" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="Booking" value="&lt;b&gt;Booking&lt;/b&gt;&lt;hr/&gt;- bookingId, customerId&lt;br/&gt;- ticketId, totalPrice&lt;br/&gt;- seatLabel, snacksText&lt;br/&gt;- active: boolean" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="455" y="770" width="185" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="Customer" value="&lt;b&gt;Customer&lt;/b&gt;&lt;hr/&gt;- customerId, customerName&lt;br/&gt;- gender, birthdate&lt;br/&gt;- customerPhone&lt;hr/&gt;+ getAge(): int" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="660" y="770" width="185" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="Clerk" value="&lt;b&gt;Clerk&lt;/b&gt;&lt;hr/&gt;- clerkId, clerkName&lt;br/&gt;- clerkGender, address&lt;br/&gt;- shift: LocalTime&lt;hr/&gt;+ getShiftPeriod(), getMonthlySalary()" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="865" y="770" width="205" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="Snack" value="&lt;b&gt;Snack&lt;/b&gt;&lt;hr/&gt;- snackId, snackName&lt;br/&gt;- category, price" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="770" width="170" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- Relationships -->
+        <mxCell id="e1" edge="1" source="MainApp" target="UiTheme" parent="1" style="endArrow=open;dashed=1;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" edge="1" source="MainApp" target="ReportManager" parent="1" style="endArrow=open;dashed=1;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" edge="1" source="MainApp" target="MovieDAO" parent="1" style="endArrow=open;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" edge="1" source="MainApp" target="ScreeningDAO" parent="1" style="endArrow=open;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" edge="1" source="MainApp" target="BookingDAO" parent="1" style="endArrow=open;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e6" edge="1" source="MainApp" target="CustomerDAO" parent="1" style="endArrow=open;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e7" edge="1" source="MainApp" target="ClerkDAO" parent="1" style="endArrow=open;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e8" edge="1" source="MainApp" target="SnackDAO" parent="1" style="endArrow=open;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e9" edge="1" source="BookingDAO" target="DBConnection" parent="1" style="endArrow=open;dashed=1;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e10" edge="1" source="MovieDAO" target="DBConnection" parent="1" style="endArrow=open;dashed=1;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e11" edge="1" source="ScreeningDAO" target="DBConnection" parent="1" style="endArrow=open;dashed=1;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e12" edge="1" source="CustomerDAO" target="DBConnection" parent="1" style="endArrow=open;dashed=1;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e13" edge="1" source="ClerkDAO" target="DBConnection" parent="1" style="endArrow=open;dashed=1;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e14" edge="1" source="SnackDAO" target="DBConnection" parent="1" style="endArrow=open;dashed=1;html=1;"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

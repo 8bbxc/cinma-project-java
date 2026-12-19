@@ -51,6 +51,11 @@ public class UiTheme {
         b.setStyle("-fx-background-color: " + GOLD + "; -fx-text-fill: #2E2424; -fx-font-weight: bold; -fx-background-radius: 6; -fx-padding: 8 15 8 15; -fx-cursor: hand;");
     }
 
+    public static void styleSuccess(Button b) {
+        b.setMinWidth(Region.USE_PREF_SIZE);
+        b.setStyle("-fx-background-color: #2E6F40; -fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-background-radius: 6; -fx-padding: 8 15 8 15; -fx-cursor: hand;");
+    }
+
     public static void styleDanger(Button b) {
         b.setMinWidth(Region.USE_PREF_SIZE);
         b.setStyle("-fx-background-color: " + DANGER + "; -fx-text-fill: #FFFFFF; -fx-background-radius: 6; -fx-padding: 8 14 8 14; -fx-cursor: hand;");

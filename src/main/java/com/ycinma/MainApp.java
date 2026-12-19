@@ -463,6 +463,7 @@ public class MainApp extends Application {
 
         Button btnDetails = new Button("Details");
         UiTheme.styleLight(btnDetails);
+        Tooltip.install(btnDetails, new Tooltip("Edit age rate, writer, production studio & synopsis"));
         btnDetails.setOnAction(e -> {
             Movie sel = table.getSelectionModel().getSelectedItem();
             if (sel == null) { showAlert("Select Movie", "Select a movie row first."); return; }
@@ -685,6 +686,7 @@ public class MainApp extends Application {
 
         Button btnHalls = new Button("Halls");
         UiTheme.styleLight(btnHalls);
+        Tooltip.install(btnHalls, new Tooltip("View cinema halls capacity and scheduled shows"));
         btnHalls.setOnAction(e -> {
             StringBuilder sb = new StringBuilder("Cinema Halls Summary (Capacity: 160 seats each)\n\n");
             for (Long hid : cacheHalls) {
@@ -975,6 +977,7 @@ public class MainApp extends Application {
 
         Button btnCancelTicket = new Button("Cancel Ticket");
         UiTheme.styleLight(btnCancelTicket);
+        Tooltip.install(btnCancelTicket, new Tooltip("Mark ticket as Cancelled and free its seat"));
         btnCancelTicket.setOnAction(e -> {
             Booking sel = table.getSelectionModel().getSelectedItem();
             if (sel == null) {
@@ -1025,9 +1028,20 @@ public class MainApp extends Application {
         HBox row3 = new HBox(8, lblSeat, lblTotal, btnBook, btnTicket, btnInvoice, btnCancelTicket, btnDel, tfSearch);
         row3.setAlignment(Pos.CENTER_LEFT);
 
-        VBox seatCard = wrapCard(new VBox(4, new Label("Hall Seat Map (Click one or more available seats)"), seatGrid));
+        Label screenDir = new Label("          [  CINEMA SCREEN  ↑  ]");
+        screenDir.setStyle("-fx-background-color: #2E2424; -fx-text-fill: #C9A15C; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 4 14 4 14; -fx-background-radius: 6;");
+
+        long activeCnt = cacheBookings.stream().filter(Booking::isActive).count();
+        long cancelledCnt = cacheBookings.size() - activeCnt;
+        double activeSum = cacheBookings.stream().filter(Booking::isActive).mapToDouble(Booking::getTotalPrice).sum();
+        Label bkStats = new Label(String.format(Locale.US, "Active: %d   |   Cancelled: %d   |   Active Total: $%.2f", activeCnt, cancelledCnt, activeSum));
+        bkStats.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 12px; -fx-font-weight: bold;");
+
+        VBox seatCard = wrapCard(new VBox(6,
+                new HBox(12, new Label("Hall Seat Map (Click one or more available seats)"), screenDir),
+                seatGrid));
         VBox.setVgrow(table, Priority.ALWAYS);
-        box.getChildren().addAll(row1, row2, row3, seatCard, table);
+        box.getChildren().addAll(row1, row2, row3, seatCard, bkStats, table);
         return box;
     }
 
@@ -1497,6 +1511,22 @@ public class MainApp extends Application {
         TableColumn<T, Object> c = new TableColumn<>(title);
         c.setCellValueFactory(new PropertyValueFactory<>(prop));
         c.setPrefWidth(width);
+        if (title.contains("($)")) {
+            c.setCellFactory(tc -> new TableCell<>() {
+                @Override
+                protected void updateItem(Object item, boolean empty) {
+                    super.updateItem(item, empty);
+                    if (empty || item == null) {
+                        setText(null);
+                    } else if (item instanceof Number) {
+                        setText(String.format(Locale.US, "$%.2f", ((Number) item).doubleValue()));
+                        setAlignment(Pos.CENTER_RIGHT);
+                    } else {
+                        setText(item.toString());
+                    }
+                }
+            });
+        }
         return c;
     }
 

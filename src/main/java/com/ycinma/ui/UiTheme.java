@@ -30,8 +30,9 @@ public class UiTheme {
         String bg = active ? BURGUNDY : "transparent";
         String fg = active ? "#FFFFFF" : "#E6DDD3";
         String weight = active ? "bold" : "normal";
+        String border = active ? "-fx-border-color: " + GOLD + "; -fx-border-width: 0 0 0 3;" : "";
         b.setStyle("-fx-background-color: " + bg + "; -fx-text-fill: " + fg + "; -fx-font-weight: " + weight
-                + "; -fx-alignment: CENTER_LEFT; -fx-padding: 10 14 10 14; -fx-background-radius: 8; -fx-cursor: hand;");
+                + "; -fx-alignment: CENTER_LEFT; -fx-padding: 10 14 10 14; -fx-background-radius: 8; -fx-cursor: hand;" + border);
     }
 
     public static void styleCard(Region r) {

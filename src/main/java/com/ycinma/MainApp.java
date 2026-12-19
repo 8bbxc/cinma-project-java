@@ -786,46 +786,147 @@ public class MainApp extends Application {
             });
         });
 
+        TextField tfHallId = field("Hall # (e.g. 350)");
+        tfHallId.setPrefWidth(130);
         TextField tfCap = field("Capacity (160)");
-        tfCap.setPrefWidth(130);
+        tfCap.setPrefWidth(120);
         tfCap.setText("160");
+
+        hallTable.getSelectionModel().selectedItemProperty().addListener((o, ov, sel) -> {
+            if (sel == null) return;
+            tfHallId.setText(sel[0]);
+            tfCap.setText(sel[1].replaceAll("[^0-9]", ""));
+        });
+
         Button btnAddHall = new Button("+ Add Hall");
         UiTheme.stylePrimary(btnAddHall);
         btnAddHall.setOnAction(e -> {
             try {
                 long cap = Long.parseLong(tfCap.getText().trim());
                 if (cap <= 0) { showAlert("Validation", "Capacity must be positive."); return; }
+                String customId = tfHallId.getText().trim();
                 runBg(() -> {
                     try {
                         java.sql.Connection conn = DBConnection.getConnection();
-                        long nextHall = 100;
-                        try (java.sql.Statement st = conn.createStatement();
-                             java.sql.ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(hall_id), 0) + 50 FROM public.hall")) {
-                            if (rs.next()) nextHall = rs.getLong(1);
+                        long newId;
+                        if (!customId.isEmpty()) {
+                            newId = Long.parseLong(customId);
+                        } else {
+                            newId = 100;
+                            try (java.sql.Statement st = conn.createStatement();
+                                 java.sql.ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(hall_id), 0) + 50 FROM public.hall")) {
+                                if (rs.next()) newId = rs.getLong(1);
+                            }
                         }
                         try (java.sql.PreparedStatement ps = conn.prepareStatement(
                                 "INSERT INTO public.hall (hall_id, hall_total_seats) VALUES (?, ?)")) {
-                            ps.setLong(1, nextHall);
+                            ps.setLong(1, newId);
                             ps.setLong(2, cap);
                             ps.executeUpdate();
                         }
                         cacheHalls = screeningDAO.getHallIds();
                         loadHallsData.run();
-                        showToast("Added Hall " + nextHall + "!");
+                        showToast("Added Hall " + newId + "!");
                     } catch (Exception ex) {
                         Platform.runLater(() -> showAlert("Error", ex.getMessage()));
                     }
                 });
             } catch (Exception ex) {
-                showAlert("Input Error", "Enter a valid numeric capacity.");
+                showAlert("Input Error", "Hall # and Capacity must be valid numbers.");
             }
         });
 
+        Button btnUpdateHall = new Button("Update Hall");
+        UiTheme.styleSecondary(btnUpdateHall);
+        btnUpdateHall.setOnAction(e -> {
+            String[] sel = hallTable.getSelectionModel().getSelectedItem();
+            if (sel == null) { showAlert("Select Hall", "Select a hall row first."); return; }
+            long oldId = Long.parseLong(sel[0]);
+            try {
+                long cap = Long.parseLong(tfCap.getText().trim());
+                if (cap <= 0) { showAlert("Validation", "Capacity must be positive."); return; }
+                runBg(() -> {
+                    try {
+                        java.sql.Connection conn = DBConnection.getConnection();
+                        try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                                "UPDATE public.hall SET hall_total_seats = ? WHERE hall_id = ?")) {
+                            ps.setLong(1, cap);
+                            ps.setLong(2, oldId);
+                            ps.executeUpdate();
+                        }
+                        cacheHalls = screeningDAO.getHallIds();
+                        loadHallsData.run();
+                        showToast("Updated Hall " + oldId + " capacity!");
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                    }
+                });
+            } catch (Exception ex) {
+                showAlert("Input Error", "Capacity must be a valid number.");
+            }
+        });
+
+        Button btnDelHall = new Button("Delete Hall");
+        UiTheme.styleDanger(btnDelHall);
+        btnDelHall.setOnAction(e -> {
+            String[] sel = hallTable.getSelectionModel().getSelectedItem();
+            if (sel == null) return;
+            long hid = Long.parseLong(sel[0]);
+            if (!confirmAction("Delete Hall", "Delete Hall " + hid + "?")) return;
+            runBg(() -> {
+                try {
+                    java.sql.Connection conn = DBConnection.getConnection();
+                    try (java.sql.PreparedStatement ps = conn.prepareStatement("DELETE FROM public.hall WHERE hall_id = ?")) {
+                        ps.setLong(1, hid);
+                        ps.executeUpdate();
+                    }
+                    cacheHalls = screeningDAO.getHallIds();
+                    loadHallsData.run();
+                    showToast("Deleted Hall " + hid + "!");
+                } catch (Exception ex) {
+                    Platform.runLater(() -> showAlert("Cannot Delete", "Hall is linked to existing screenings or seats."));
+                }
+            });
+        });
+
+        // Seat class editor
+        ComboBox<String> cbSeatClass = combo(90);
+        cbSeatClass.setItems(FXCollections.observableArrayList("S", "A", "B"));
+        cbSeatClass.setValue("S");
+        Button btnUpdateSeat = new Button("Update Seat Class");
+        UiTheme.styleLight(btnUpdateSeat);
+        btnUpdateSeat.setOnAction(e -> {
+            String[] sSel = seatTable.getSelectionModel().getSelectedItem();
+            if (sSel == null) { showAlert("Select Seat", "Select a seat row below first."); return; }
+            long sid = Long.parseLong(sSel[0]);
+            String cls = cbSeatClass.getValue();
+            runBg(() -> {
+                try {
+                    java.sql.Connection conn = DBConnection.getConnection();
+                    try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE public.seat SET seat_class = ? WHERE seat_id = ?")) {
+                        ps.setString(1, cls);
+                        ps.setLong(2, sid);
+                        ps.executeUpdate();
+                    }
+                    Platform.runLater(() -> {
+                        sSel[4] = cls;
+                        seatTable.refresh();
+                    });
+                    showToast("Seat #" + sid + " class set to " + cls);
+                } catch (Exception ex) {
+                    Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                }
+            });
+        });
+
         loadHallsData.run();
-        HBox topBar = new HBox(10, new Label("Cinema Halls & Capacity:"), tfCap, btnAddHall);
+        HBox topBar = new HBox(8, new Label("Hall Settings:"), tfHallId, tfCap, btnAddHall, btnUpdateHall, btnDelHall);
         topBar.setAlignment(Pos.CENTER_LEFT);
+        HBox seatBar = new HBox(8, lblSeats, cbSeatClass, btnUpdateSeat);
+        seatBar.setAlignment(Pos.CENTER_LEFT);
         VBox.setVgrow(seatTable, Priority.ALWAYS);
-        box.getChildren().addAll(topBar, hallTable, lblSeats, seatTable);
+        box.getChildren().addAll(topBar, hallTable, seatBar, seatTable);
         return box;
     }
 

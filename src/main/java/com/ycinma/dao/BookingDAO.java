@@ -45,7 +45,7 @@ public class BookingDAO {
     }
 
     public long createFullBooking(long customerId, long screeningId, Long seatId, double ticketPrice,
-                                  Long snackId, int snackQty, double totalPrice) throws SQLException {
+                                  Map<Long, Integer> snackCart, double totalPrice) throws SQLException {
         Connection c = DBConnection.getConnection();
         boolean prevAuto = c.getAutoCommit();
         c.setAutoCommit(false);
@@ -53,7 +53,6 @@ public class BookingDAO {
             long bookingId = nextId(c, "booking", "booking_id");
             long ticketId = nextId(c, "ticket", "ticket_id");
 
-            // 1. Insert booking with null ticket_id first
             try (PreparedStatement ps = c.prepareStatement(
                     "INSERT INTO public.booking (booking_id, customer_id, ticket_id, total_price, \"timestamp\") VALUES (?, ?, NULL, ?, ?)")) {
                 ps.setLong(1, bookingId);
@@ -63,7 +62,6 @@ public class BookingDAO {
                 ps.executeUpdate();
             }
 
-            // 2. Insert ticket referencing booking_id
             try (PreparedStatement ps = c.prepareStatement(
                     "INSERT INTO public.ticket (ticket_id, booking_id, screening_id, seat_id, \"ticket-Price\", status) VALUES (?, ?, ?, ?, ?, true)")) {
                 ps.setLong(1, ticketId);
@@ -75,7 +73,6 @@ public class BookingDAO {
                 ps.executeUpdate();
             }
 
-            // 3. Link ticket_id back to booking
             try (PreparedStatement ps = c.prepareStatement(
                     "UPDATE public.booking SET ticket_id = ? WHERE booking_id = ?")) {
                 ps.setLong(1, ticketId);
@@ -83,14 +80,18 @@ public class BookingDAO {
                 ps.executeUpdate();
             }
 
-            // 4. Optional snack order
-            if (snackId != null && snackQty > 0) {
+            if (snackCart != null && !snackCart.isEmpty()) {
                 try (PreparedStatement ps = c.prepareStatement(
                         "INSERT INTO public.\"order\" (snack_id, booking_id, quantity) VALUES (?, ?, ?)")) {
-                    ps.setLong(1, snackId);
-                    ps.setLong(2, bookingId);
-                    ps.setLong(3, snackQty);
-                    ps.executeUpdate();
+                    for (Map.Entry<Long, Integer> entry : snackCart.entrySet()) {
+                        if (entry.getValue() > 0) {
+                            ps.setLong(1, entry.getKey());
+                            ps.setLong(2, bookingId);
+                            ps.setLong(3, entry.getValue());
+                            ps.addBatch();
+                        }
+                    }
+                    ps.executeBatch();
                 }
             }
 

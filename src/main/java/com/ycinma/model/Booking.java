@@ -16,12 +16,13 @@ public class Booking {
     private String snacksText;
     private double totalPrice;
     private LocalDateTime timestamp;
+    private boolean active;
 
     public Booking() {}
 
     public Booking(long bookingId, long customerId, String customerName, long ticketId,
                    String movieTitle, String seatLabel, String snacksText,
-                   double totalPrice, LocalDateTime timestamp) {
+                   double totalPrice, LocalDateTime timestamp, boolean active) {
         this.bookingId = bookingId;
         this.customerId = customerId;
         this.customerName = customerName;
@@ -31,7 +32,11 @@ public class Booking {
         this.snacksText = snacksText;
         this.totalPrice = totalPrice;
         this.timestamp = timestamp;
+        this.active = active;
     }
+
+    public boolean isActive() { return active; }
+    public String getStatus() { return active ? "Active" : "Cancelled"; }
 
     public long getBookingId() { return bookingId; }
     public void setBookingId(long bookingId) { this.bookingId = bookingId; }

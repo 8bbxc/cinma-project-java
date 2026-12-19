@@ -14,6 +14,7 @@ public class BookingDAO {
         String sql = "SELECT b.booking_id, COALESCE(b.customer_id, 0) AS customer_id, "
                 + "COALESCE(c.customer_name, 'Walk-in') AS customer_name, "
                 + "COALESCE(b.ticket_id, 0) AS ticket_id, b.total_price, b.\"timestamp\", "
+                + "COALESCE((SELECT bool_or(COALESCE(t2.status, true)) FROM public.ticket t2 WHERE t2.booking_id = b.booking_id), COALESCE(t.status, true)) AS active, "
                 + "m.title AS movie_title, "
                 + "COALESCE((SELECT string_agg(chr(64 + se2.seat_row_alphabet::int) || se2.seat_column_number, ', ' ORDER BY t2.ticket_id) "
                 + "  FROM public.ticket t2 JOIN public.seat se2 ON se2.seat_id = t2.seat_id WHERE t2.booking_id = b.booking_id), "
@@ -41,7 +42,8 @@ public class BookingDAO {
                         rs.getString("seats"),
                         rs.getString("snacks"),
                         rs.getDouble("total_price"),
-                        ts != null ? ts.toLocalDateTime() : null
+                        ts != null ? ts.toLocalDateTime() : null,
+                        rs.getBoolean("active")
                 ));
             }
         }

@@ -346,14 +346,15 @@ public class MainApp extends Application {
         TableView<Movie> table = new TableView<>();
         UiTheme.styleTable(table);
         table.getColumns().addAll(
-                col("ID", "movieId", 55),
-                col("Title", "title", 190),
-                col("Category", "category", 105),
-                col("Director", "director", 145),
-                col("Language", "language", 90),
-                col("Duration", "duration", 75),
-                col("Year", "releaseYear", 65),
-                col("Rating", "averageRating", 65)
+                col("ID", "movieId", 50),
+                col("Title", "title", 180),
+                col("Category", "category", 95),
+                col("Director", "director", 135),
+                col("Language", "language", 85),
+                col("Min", "duration", 60),
+                col("Age+", "ageRate", 55),
+                col("Year", "releaseYear", 60),
+                col("Rating", "averageRating", 60)
         );
         table.setItems(FXCollections.observableArrayList(cacheMovies));
 
@@ -460,9 +461,50 @@ public class MainApp extends Application {
             }
         });
 
+        Button btnDetails = new Button("Details");
+        UiTheme.styleLight(btnDetails);
+        btnDetails.setOnAction(e -> {
+            Movie sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) { showAlert("Select Movie", "Select a movie row first."); return; }
+            Dialog<ButtonType> dlg = new Dialog<>();
+            dlg.setTitle("Movie Details - " + sel.getTitle());
+            dlg.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+            TextField tfAge = field("Age (0,13,17)"); tfAge.setText(String.valueOf(sel.getAgeRate()));
+            TextField tfWriter = field("Script Author"); tfWriter.setText(sel.getScriptAuthor() == null ? "" : sel.getScriptAuthor());
+            TextField tfStudio = field("Production Studio"); tfStudio.setText(sel.getProductionCompany() == null ? "" : sel.getProductionCompany());
+            TextArea taDesc = new TextArea(sel.getDescription() == null ? "" : sel.getDescription());
+            taDesc.setPrefRowCount(4); taDesc.setWrapText(true);
+            GridPane gp = new GridPane(); gp.setHgap(8); gp.setVgap(8); gp.setPadding(new Insets(10));
+            gp.addRow(0, new Label("Age Rate (+):"), tfAge);
+            gp.addRow(1, new Label("Script Author:"), tfWriter);
+            gp.addRow(2, new Label("Production:"), tfStudio);
+            gp.addRow(3, new Label("Description:"), taDesc);
+            dlg.getDialogPane().setContent(gp);
+            if (dlg.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+                try {
+                    sel.setAgeRate(Long.parseLong(tfAge.getText().trim()));
+                    sel.setScriptAuthor(tfWriter.getText().trim());
+                    sel.setProductionCompany(tfStudio.getText().trim());
+                    sel.setDescription(taDesc.getText().trim());
+                    runBg(() -> {
+                        try {
+                            movieDAO.update(sel);
+                            cacheMovies = movieDAO.getAll();
+                            Platform.runLater(() -> filterMovies(table, tfSearch.getText()));
+                            showToast("Movie details saved!");
+                        } catch (Exception ex) {
+                            Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                        }
+                    });
+                } catch (Exception ex) {
+                    showAlert("Input Error", "Age Rate must be a number.");
+                }
+            }
+        });
+
         tfSearch.setOnKeyReleased(e -> filterMovies(table, tfSearch.getText()));
 
-        HBox form = new HBox(8, tfTitle, tfCat, tfDir, tfLang, tfDur, tfYear, tfRate, btnAdd, btnUpdate, btnDel);
+        HBox form = new HBox(8, tfTitle, tfCat, tfDir, tfLang, tfDur, tfYear, tfRate, btnAdd, btnUpdate, btnDetails, btnDel);
         VBox.setVgrow(table, Priority.ALWAYS);
         box.getChildren().addAll(tfSearch, form, table);
         return box;
@@ -792,13 +834,14 @@ public class MainApp extends Application {
         TableView<Booking> table = new TableView<>();
         UiTheme.styleTable(table);
         table.getColumns().addAll(
-                col("Booking #", "bookingId", 75),
-                col("Customer", "customerName", 145),
-                col("Movie", "movieTitle", 160),
-                col("Seats", "seatLabel", 90),
-                col("Snacks", "snacksText", 185),
-                col("Total ($)", "totalPrice", 90),
-                col("Date / Time", "formattedTime", 135)
+                col("Booking #", "bookingId", 70),
+                col("Customer", "customerName", 135),
+                col("Movie", "movieTitle", 150),
+                col("Seats", "seatLabel", 80),
+                col("Snacks", "snacksText", 165),
+                col("Total ($)", "totalPrice", 80),
+                col("Status", "status", 80),
+                col("Date / Time", "formattedTime", 130)
         );
         table.setItems(FXCollections.observableArrayList(cacheBookings));
 
@@ -914,7 +957,11 @@ public class MainApp extends Application {
             runBg(() -> {
                 try {
                     bookingDAO.cancelTicket(sel.getBookingId());
-                    Platform.runLater(refreshSeats);
+                    cacheBookings = bookingDAO.getAll();
+                    Platform.runLater(() -> {
+                        filterBookings(table, tfSearch.getText());
+                        refreshSeats.run();
+                    });
                     showToast("Ticket cancelled & seat freed!");
                 } catch (Exception ex) {
                     Platform.runLater(() -> showAlert("Error", ex.getMessage()));
@@ -1310,12 +1357,50 @@ public class MainApp extends Application {
         return box;
     }
 
-    // Reports view (5 JasperReports + FileChooser Save)
+    // Reports view (All 7 JasperReports + Quick Ticket/Invoice + FileChooser Save)
     private Node buildReportsView() {
         VBox wrap = new VBox(14);
         wrap.setPadding(new Insets(20));
 
+        ComboBox<Booking> cbBk = combo(360);
+        cbBk.setPromptText("Select Booking...");
+        cbBk.setItems(FXCollections.observableArrayList(cacheBookings));
+        cbBk.setConverter(new StringConverter<>() {
+            @Override public String toString(Booking b) {
+                return b == null ? "" : "#" + b.getBookingId() + " - " + b.getCustomerName() + " | " + b.getMovieTitle() + " ($" + b.getTotalPrice() + ")";
+            }
+            @Override public Booking fromString(String s) { return null; }
+        });
+        if (!cacheBookings.isEmpty()) cbBk.setValue(cacheBookings.get(0));
+
+        Button btnTk = new Button("Print Ticket");
+        UiTheme.stylePrimary(btnTk);
+        btnTk.setOnAction(e -> {
+            Booking b = cbBk.getValue();
+            if (b == null) return;
+            runBg(() -> {
+                try { ReportManager.openTicketReceipt(b.getBookingId()); }
+                catch (Exception ex) { Platform.runLater(() -> showAlert("Ticket Error", ex.getMessage())); }
+            });
+        });
+
+        Button btnInv = new Button("Print Invoice");
+        UiTheme.styleSecondary(btnInv);
+        btnInv.setOnAction(e -> {
+            Booking b = cbBk.getValue();
+            if (b == null) return;
+            runBg(() -> {
+                try { ReportManager.openBookingInvoice(b.getBookingId()); }
+                catch (Exception ex) { Platform.runLater(() -> showAlert("Invoice Error", ex.getMessage())); }
+            });
+        });
+
+        HBox quickTicket = new HBox(10, new Label("Ticket & Invoice:"), cbBk, btnTk, btnInv);
+        quickTicket.setAlignment(Pos.CENTER_LEFT);
+        UiTheme.styleCard(quickTicket);
+
         wrap.getChildren().addAll(
+                quickTicket,
                 reportCard("Bookings & Revenue Report", "All bookings, customer names, totals, and grand revenue.",
                         "/reports/bookings_report.jrxml", "bookings_report.pdf"),
                 reportCard("Revenue by Movie Report", "Tickets sold and box office revenue grouped per movie.",

@@ -65,18 +65,21 @@ public class MovieDAO {
     }
 
     public void update(Movie m) throws SQLException {
-        String sql = "UPDATE public.movie SET catigory=?, director=?, title=?, language=?, duration=?, age_rate=?, average_rating=?, release_year=? WHERE movie_id=?";
+        String sql = "UPDATE public.movie SET catigory=?, director=?, title=?, descreption=?, script_author=?, language=?, duration=?, age_rate=?, production_company=?, average_rating=?, release_year=? WHERE movie_id=?";
         Connection c = DBConnection.getConnection();
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, m.getCategory());
             ps.setString(2, m.getDirector());
             ps.setString(3, m.getTitle());
-            ps.setString(4, m.getLanguage());
-            ps.setDouble(5, m.getDuration());
-            ps.setLong(6, m.getAgeRate());
-            ps.setDouble(7, m.getAverageRating());
-            ps.setLong(8, m.getReleaseYear());
-            ps.setLong(9, m.getMovieId());
+            ps.setString(4, m.getDescription());
+            ps.setString(5, m.getScriptAuthor());
+            ps.setString(6, m.getLanguage());
+            ps.setDouble(7, m.getDuration());
+            ps.setLong(8, m.getAgeRate());
+            ps.setString(9, m.getProductionCompany());
+            ps.setDouble(10, m.getAverageRating());
+            ps.setLong(11, m.getReleaseYear());
+            ps.setLong(12, m.getMovieId());
             ps.executeUpdate();
         }
     }

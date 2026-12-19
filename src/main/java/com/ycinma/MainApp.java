@@ -446,7 +446,7 @@ public class MainApp extends Application {
         UiTheme.styleDanger(btnDel);
         btnDel.setOnAction(e -> {
             Movie sel = table.getSelectionModel().getSelectedItem();
-            if (sel != null) {
+            if (sel != null && confirmAction("Delete Movie", "Delete '" + sel.getTitle() + "'?")) {
                 runBg(() -> {
                     try {
                         movieDAO.delete(sel.getMovieId());
@@ -557,8 +557,18 @@ public class MainApp extends Application {
             }
             try {
                 double pr = Double.parseDouble(tfPrice.getText().trim());
+                if (pr <= 0) {
+                    showAlert("Validation", "Ticket price must be greater than 0.");
+                    return;
+                }
                 LocalTime st = LocalTime.parse(tfStart.getText().trim());
                 LocalTime en = LocalTime.parse(tfEnd.getText().trim());
+                Screening conflict = findHallConflict(null, h, st, en);
+                if (conflict != null) {
+                    showAlert("Hall Conflict", "Hall " + h + " is already booked for '" + conflict.getMovieTitle()
+                            + "' (" + conflict.getStartTime() + " - " + conflict.getEndTime() + ").");
+                    return;
+                }
                 runBg(() -> {
                     try {
                         screeningDAO.insert(m.getMovieId(), h, pr, cbFormat.getValue(), 4096, st, en);
@@ -586,8 +596,18 @@ public class MainApp extends Application {
             }
             try {
                 double pr = Double.parseDouble(tfPrice.getText().trim());
+                if (pr <= 0) {
+                    showAlert("Validation", "Ticket price must be greater than 0.");
+                    return;
+                }
                 LocalTime st = LocalTime.parse(tfStart.getText().trim());
                 LocalTime en = LocalTime.parse(tfEnd.getText().trim());
+                Screening conflict = findHallConflict(sel.getScreeningId(), h, st, en);
+                if (conflict != null) {
+                    showAlert("Hall Conflict", "Hall " + h + " is already booked for '" + conflict.getMovieTitle()
+                            + "' (" + conflict.getStartTime() + " - " + conflict.getEndTime() + ").");
+                    return;
+                }
                 runBg(() -> {
                     try {
                         screeningDAO.update(sel.getScreeningId(), m.getMovieId(), h, pr, cbFormat.getValue(), 4096, st, en);
@@ -607,7 +627,7 @@ public class MainApp extends Application {
         UiTheme.styleDanger(btnDel);
         btnDel.setOnAction(e -> {
             Screening sel = table.getSelectionModel().getSelectedItem();
-            if (sel != null) {
+            if (sel != null && confirmAction("Delete Screening", "Delete screening #" + sel.getScreeningId() + " (" + sel.getMovieTitle() + ")?")) {
                 runBg(() -> {
                     try {
                         screeningDAO.delete(sel.getScreeningId());
@@ -799,6 +819,16 @@ public class MainApp extends Application {
                 showAlert("Select Seat", "Please select at least one seat from the Hall Seat Map.");
                 return;
             }
+            // Age rating check against customer birthdate
+            Movie mv = cacheMovies.stream().filter(m -> m.getMovieId() == sc.getMovieId()).findFirst().orElse(null);
+            if (mv != null && mv.getAgeRate() > 0 && cu.getBirthdate() != null) {
+                int age = java.time.Period.between(cu.getBirthdate(), LocalDate.now()).getYears();
+                if (age < mv.getAgeRate() && !confirmAction("Age Rating Warning",
+                        cu.getCustomerName() + " is " + age + " years old, but '" + mv.getTitle()
+                                + "' is rated +" + mv.getAgeRate() + ". Continue booking anyway?")) {
+                    return;
+                }
+            }
             double unitTicket = sc.getTicketPrice();
             double ticketsSum = unitTicket * selectedSeats.size();
             double snTotal = 0.0;
@@ -813,6 +843,7 @@ public class MainApp extends Application {
             Map<Long, Integer> cartCopy = new LinkedHashMap<>(snackCart);
             List<int[]> seatsCopy = new ArrayList<>(selectedSeats.values());
 
+            btnBook.setDisable(true);
             runBg(() -> {
                 try {
                     long newId = bookingDAO.createFullBooking(cu.getCustomerId(), sc.getScreeningId(),
@@ -820,6 +851,7 @@ public class MainApp extends Application {
                     cacheBookings = bookingDAO.getAll();
                     cacheSnacks = snackDAO.getAll();
                     Platform.runLater(() -> {
+                        btnBook.setDisable(false);
                         snackCart.clear();
                         selectedSeats.clear();
                         filterBookings(table, tfSearch.getText());
@@ -828,7 +860,10 @@ public class MainApp extends Application {
                     });
                     showToast("Booking #" + newId + " confirmed!");
                 } catch (Exception ex) {
-                    Platform.runLater(() -> showAlert("Booking Error", ex.getMessage()));
+                    Platform.runLater(() -> {
+                        btnBook.setDisable(false);
+                        showAlert("Booking Error", ex.getMessage());
+                    });
                 }
             });
         });
@@ -867,11 +902,31 @@ public class MainApp extends Application {
             });
         });
 
-        Button btnDel = new Button("Cancel / Delete");
+        Button btnCancelTicket = new Button("Cancel Ticket");
+        UiTheme.styleLight(btnCancelTicket);
+        btnCancelTicket.setOnAction(e -> {
+            Booking sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) {
+                showAlert("Select Booking", "Select a booking row to cancel its ticket.");
+                return;
+            }
+            if (!confirmAction("Cancel Ticket", "Cancel ticket(s) for Booking #" + sel.getBookingId() + " and free the seat?")) return;
+            runBg(() -> {
+                try {
+                    bookingDAO.cancelTicket(sel.getBookingId());
+                    Platform.runLater(refreshSeats);
+                    showToast("Ticket cancelled & seat freed!");
+                } catch (Exception ex) {
+                    Platform.runLater(() -> showAlert("Error", ex.getMessage()));
+                }
+            });
+        });
+
+        Button btnDel = new Button("Delete");
         UiTheme.styleDanger(btnDel);
         btnDel.setOnAction(e -> {
             Booking sel = table.getSelectionModel().getSelectedItem();
-            if (sel != null) {
+            if (sel != null && confirmAction("Delete Booking", "Permanently delete Booking #" + sel.getBookingId() + "?")) {
                 runBg(() -> {
                     try {
                         bookingDAO.delete(sel.getBookingId());
@@ -880,7 +935,7 @@ public class MainApp extends Application {
                             filterBookings(table, tfSearch.getText());
                             refreshSeats.run();
                         });
-                        showToast("Booking cancelled!");
+                        showToast("Booking deleted!");
                     } catch (Exception ex) {
                         Platform.runLater(() -> showAlert("Error", ex.getMessage()));
                     }
@@ -892,7 +947,7 @@ public class MainApp extends Application {
         row1.setAlignment(Pos.CENTER_LEFT);
         HBox row2 = new HBox(10, cbSnack, spQty, btnAddSnack, btnClearSnack, lblCart);
         row2.setAlignment(Pos.CENTER_LEFT);
-        HBox row3 = new HBox(10, lblSeat, lblTotal, btnBook, btnTicket, btnInvoice, btnDel, tfSearch);
+        HBox row3 = new HBox(8, lblSeat, lblTotal, btnBook, btnTicket, btnInvoice, btnCancelTicket, btnDel, tfSearch);
         row3.setAlignment(Pos.CENTER_LEFT);
 
         VBox seatCard = wrapCard(new VBox(4, new Label("Hall Seat Map (Click one or more available seats)"), seatGrid));
@@ -993,7 +1048,7 @@ public class MainApp extends Application {
         UiTheme.styleDanger(btnDel);
         btnDel.setOnAction(e -> {
             Customer sel = table.getSelectionModel().getSelectedItem();
-            if (sel != null) {
+            if (sel != null && confirmAction("Delete Customer", "Delete customer '" + sel.getCustomerName() + "'?")) {
                 runBg(() -> {
                     try {
                         customerDAO.delete(sel.getCustomerId());
@@ -1129,7 +1184,7 @@ public class MainApp extends Application {
         UiTheme.styleDanger(btnDel);
         btnDel.setOnAction(e -> {
             Clerk sel = table.getSelectionModel().getSelectedItem();
-            if (sel != null) {
+            if (sel != null && confirmAction("Delete Clerk", "Delete clerk '" + sel.getClerkName() + "'?")) {
                 runBg(() -> {
                     try {
                         clerkDAO.delete(sel.getClerkId());
@@ -1235,7 +1290,7 @@ public class MainApp extends Application {
         UiTheme.styleDanger(btnDel);
         btnDel.setOnAction(e -> {
             Snack sel = table.getSelectionModel().getSelectedItem();
-            if (sel != null) {
+            if (sel != null && confirmAction("Delete Snack", "Delete snack '" + sel.getSnackName() + "'?")) {
                 runBg(() -> {
                     try {
                         snackDAO.delete(sel.getSnackId());
@@ -1345,6 +1400,24 @@ public class MainApp extends Application {
         cb.setPrefWidth(width);
         UiTheme.styleInput(cb);
         return cb;
+    }
+
+    private Screening findHallConflict(Long ignoreId, long hallId, LocalTime st, LocalTime en) {
+        if (!en.isAfter(st)) return null;
+        for (Screening s : cacheScreenings) {
+            if (ignoreId != null && s.getScreeningId() == ignoreId) continue;
+            if (s.getHallId() != hallId || s.getStartTime() == null || s.getEndTime() == null) continue;
+            if (s.getEndTime().isAfter(s.getStartTime()) && st.isBefore(s.getEndTime()) && en.isAfter(s.getStartTime())) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    private boolean confirmAction(String title, String msg) {
+        Alert a = new Alert(Alert.AlertType.CONFIRMATION, msg, ButtonType.YES, ButtonType.NO);
+        a.setHeaderText(title);
+        return a.showAndWait().orElse(ButtonType.NO) == ButtonType.YES;
     }
 
     private void showAlert(String title, String msg) {

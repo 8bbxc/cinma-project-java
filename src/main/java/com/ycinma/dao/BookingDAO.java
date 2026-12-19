@@ -181,6 +181,15 @@ public class BookingDAO {
         }
     }
 
+    public void cancelTicket(long bookingId) throws SQLException {
+        Connection c = DBConnection.getConnection();
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE public.ticket SET status = false WHERE booking_id = ?")) {
+            ps.setLong(1, bookingId);
+            ps.executeUpdate();
+        }
+    }
+
     public void delete(long bookingId) throws SQLException {
         Connection c = DBConnection.getConnection();
         boolean prevAuto = c.getAutoCommit();

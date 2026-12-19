@@ -6,6 +6,7 @@ public class Snack {
     private String snackName;
     private String category;
     private double price;
+    private int sold;
 
     public Snack() {}
 
@@ -24,4 +25,15 @@ public class Snack {
     public void setCategory(String category) { this.category = category; }
     public double getPrice() { return price; }
     public void setPrice(double price) { this.price = price; }
+    public int getSold() { return sold; }
+    public void setSold(int sold) { this.sold = sold; }
+
+    public double getRevenue() {
+        return Math.round(sold * price * 100.0) / 100.0;
+    }
+
+    @Override
+    public String toString() {
+        return snackName;
+    }
 }

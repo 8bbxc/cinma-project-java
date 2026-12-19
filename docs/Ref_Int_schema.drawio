@@ -318,6 +318,80 @@
             <mxPoint x="140" y="1480" as="targetPoint" />
           </mxGeometry>
         </mxCell>
+        <mxCell id="yc-clerk-role" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="clerk_role" vertex="1">
+          <mxGeometry height="60" width="120" x="760" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-clerk-rate" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="hourly_rate" vertex="1">
+          <mxGeometry height="60" width="120" x="880" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-ws-lbl" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontStyle=1;fontSize=15;" value="Work_Shift" vertex="1">
+          <mxGeometry height="50" width="120" x="40" y="1690" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-ws-pk" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="&lt;u&gt;shift_id&lt;/u&gt;" vertex="1">
+          <mxGeometry height="60" width="120" x="40" y="1740" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-ws-fk" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="clerk_id" vertex="1">
+          <mxGeometry height="60" width="120" x="160" y="1740" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-ws-dt" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="work_date" vertex="1">
+          <mxGeometry height="60" width="120" x="280" y="1740" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-ws-st" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="start_time" vertex="1">
+          <mxGeometry height="60" width="120" x="400" y="1740" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-ws-en" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="end_time" vertex="1">
+          <mxGeometry height="60" width="120" x="520" y="1740" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-ws-stat" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="status" vertex="1">
+          <mxGeometry height="60" width="120" x="640" y="1740" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-pr-lbl" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontStyle=1;fontSize=15;" value="Payroll" vertex="1">
+          <mxGeometry height="50" width="120" x="40" y="1850" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-pr-pk" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="&lt;u&gt;payroll_id&lt;/u&gt;" vertex="1">
+          <mxGeometry height="60" width="120" x="40" y="1900" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-pr-fk" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="clerk_id" vertex="1">
+          <mxGeometry height="60" width="120" x="160" y="1900" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-pr-mo" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="pay_month" vertex="1">
+          <mxGeometry height="60" width="120" x="280" y="1900" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-pr-hr" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="total_hours" vertex="1">
+          <mxGeometry height="60" width="120" x="400" y="1900" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-pr-rt" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="hourly_rate" vertex="1">
+          <mxGeometry height="60" width="120" x="520" y="1900" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-pr-bn" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="bonus" vertex="1">
+          <mxGeometry height="60" width="120" x="640" y="1900" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-pr-dd" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="deduction" vertex="1">
+          <mxGeometry height="60" width="120" x="760" y="1900" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-pr-pd" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="paid_on" vertex="1">
+          <mxGeometry height="60" width="120" x="880" y="1900" as="geometry" />
+        </mxCell>
+        <mxCell id="yc-edge-ws" edge="1" parent="1" source="yc-ws-fk" style="endArrow=classic;html=1;rounded=0;" target="Njukp-lJMCb6ueuPKn8i-84" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="220" y="1820" />
+              <mxPoint x="20" y="1820" />
+              <mxPoint x="20" y="360" />
+              <mxPoint x="100" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="yc-edge-pr" edge="1" parent="1" source="yc-pr-fk" style="endArrow=classic;html=1;rounded=0;" target="Njukp-lJMCb6ueuPKn8i-84" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="220" y="1980" />
+              <mxPoint x="10" y="1980" />
+              <mxPoint x="10" y="360" />
+              <mxPoint x="100" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

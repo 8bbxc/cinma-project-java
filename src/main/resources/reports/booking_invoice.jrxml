@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="booking_invoice" pageWidth="595" pageHeight="842" columnWidth="535"
+              leftMargin="30" rightMargin="30" topMargin="30" bottomMargin="30">
+    <parameter name="BOOKING_ID" class="java.lang.Long"/>
+    <queryString language="SQL">
+        <![CDATA[SELECT b.booking_id, COALESCE(c.customer_name, 'Walk-in Guest') AS customer_name,
+                        COALESCE(c.customer_phone, '-') AS customer_phone,
+                        b.total_price, b."timestamp",
+                        COALESCE(m.title, 'Concession / Direct Order') AS movie_title,
+                        COALESCE(s.screening_type, '-') AS format_name,
+                        s.hall_id, s.start_time,
+                        (SELECT COUNT(*) FROM public.ticket t2 WHERE t2.booking_id = b.booking_id) AS ticket_count,
+                        COALESCE((SELECT SUM(t2."ticket-Price") FROM public.ticket t2 WHERE t2.booking_id = b.booking_id), 0) AS tickets_subtotal,
+                        COALESCE((SELECT string_agg(chr(64 + se2.seat_row_alphabet::int) || se2.seat_column_number, ', ' ORDER BY t2.ticket_id)
+                                  FROM public.ticket t2 JOIN public.seat se2 ON se2.seat_id = t2.seat_id
+                                  WHERE t2.booking_id = b.booking_id), '-') AS seats_text,
+                        COALESCE((SELECT string_agg(o.quantity || 'x ' || sn.snack_name || ' ($' || ROUND((o.quantity * sn.price)::numeric, 2) || ')', '  |  ')
+                                  FROM public."order" o JOIN public.snack sn ON sn.snack_id = o.snack_id
+                                  WHERE o.booking_id = b.booking_id), 'No concession items') AS snacks_detail,
+                        COALESCE((SELECT SUM(o.quantity * sn.price)
+                                  FROM public."order" o JOIN public.snack sn ON sn.snack_id = o.snack_id
+                                  WHERE o.booking_id = b.booking_id), 0) AS snacks_subtotal
+                 FROM public.booking b
+                 LEFT JOIN public.customer c ON b.customer_id = c.customer_id
+                 LEFT JOIN public.ticket t ON b.ticket_id = t.ticket_id
+                 LEFT JOIN public.screening s ON t.screening_id = s.screening_id
+                 LEFT JOIN public.movie m ON s.movie_id = m.movie_id
+                 WHERE b.booking_id = $P{BOOKING_ID}]]>
+    </queryString>
+    <field name="booking_id" class="java.lang.Long"/>
+    <field name="customer_name" class="java.lang.String"/>
+    <field name="customer_phone" class="java.lang.String"/>
+    <field name="total_price" class="java.lang.Double"/>
+    <field name="timestamp" class="java.sql.Timestamp"/>
+    <field name="movie_title" class="java.lang.String"/>
+    <field name="format_name" class="java.lang.String"/>
+    <field name="hall_id" class="java.lang.Long"/>
+    <field name="start_time" class="java.sql.Time"/>
+    <field name="ticket_count" class="java.lang.Long"/>
+    <field name="tickets_subtotal" class="java.lang.Double"/>
+    <field name="seats_text" class="java.lang.String"/>
+    <field name="snacks_detail" class="java.lang.String"/>
+    <field name="snacks_subtotal" class="java.lang.Double"/>
+    <title>
+        <band height="72">
+            <staticText><reportElement x="0" y="0" width="340" height="26"/><textElement><font size="18" isBold="true"/></textElement><text><![CDATA[YCinema - Official Booking Invoice]]></text></staticText>
+            <textField><reportElement x="0" y="28" width="340" height="18" forecolor="#555555"/><textFieldExpression><![CDATA["Invoice #: INV-" + String.format("%05d", $F{booking_id})]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="355" y="6" width="180" height="18" forecolor="#555555"/><textElement textAlignment="Right"/><textFieldExpression><![CDATA["Date: " + $F{timestamp}]]></textFieldExpression></textField>
+            <line><reportElement x="0" y="60" width="535" height="1"/></line>
+        </band>
+    </title>
+    <detail>
+        <band height="310">
+            <staticText><reportElement x="0" y="6" width="180" height="18"/><textElement><font size="11" isBold="true"/></textElement><text><![CDATA[Customer Details]]></text></staticText>
+            <textField><reportElement x="0" y="28" width="535" height="18"/><textFieldExpression><![CDATA["Name: " + $F{customer_name} + "      |      Phone: " + $F{customer_phone}]]></textFieldExpression></textField>
+            <line><reportElement x="0" y="56" width="535" height="1" forecolor="#CCCCCC"/></line>
+
+            <staticText><reportElement x="0" y="68" width="220" height="18"/><textElement><font size="11" isBold="true"/></textElement><text><![CDATA[1. Screening & Tickets]]></text></staticText>
+            <textField><reportElement x="0" y="92" width="535" height="18"/><textFieldExpression><![CDATA["Movie: " + $F{movie_title} + "   (" + $F{format_name} + ")"]]></textFieldExpression></textField>
+            <textField><reportElement x="0" y="114" width="535" height="18"/><textFieldExpression><![CDATA["Hall: " + ($F{hall_id} == null ? "-" : ("Hall " + $F{hall_id})) + "   |   Showtime: " + ($F{start_time} == null ? "-" : $F{start_time}) + "   |   Tickets: " + $F{ticket_count} + "   |   Seats: " + $F{seats_text}]]></textFieldExpression></textField>
+            <textField pattern="Tickets Subtotal: $#,##0.00"><reportElement x="335" y="136" width="200" height="18"/><textElement textAlignment="Right"><font isBold="true"/></textElement><textFieldExpression><![CDATA[$F{tickets_subtotal}]]></textFieldExpression></textField>
+            <line><reportElement x="0" y="162" width="535" height="1" forecolor="#CCCCCC"/></line>
+
+            <staticText><reportElement x="0" y="174" width="220" height="18"/><textElement><font size="11" isBold="true"/></textElement><text><![CDATA[2. Concession & Snacks]]></text></staticText>
+            <textField><reportElement x="0" y="198" width="535" height="34"/><textFieldExpression><![CDATA[$F{snacks_detail}]]></textFieldExpression></textField>
+            <textField pattern="Snacks Subtotal: $#,##0.00"><reportElement x="335" y="236" width="200" height="18"/><textElement textAlignment="Right"><font isBold="true"/></textElement><textFieldExpression><![CDATA[$F{snacks_subtotal}]]></textFieldExpression></textField>
+            <line><reportElement x="0" y="264" width="535" height="1"/></line>
+
+            <textField pattern="Grand Total Paid: $#,##0.00"><reportElement x="235" y="276" width="300" height="24"/><textElement textAlignment="Right"><font size="14" isBold="true"/></textElement><textFieldExpression><![CDATA[$F{total_price}]]></textFieldExpression></textField>
+        </band>
+    </detail>
+</jasperReport>

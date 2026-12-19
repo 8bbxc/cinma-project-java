@@ -1370,13 +1370,14 @@ public class MainApp extends Application {
                 showAlert("Select Seat", "Please select at least one seat from the Hall Seat Map.");
                 return;
             }
-            // Age rating check against customer birthdate
+            // Strict age rating entry requirement against customer birthdate
             Movie mv = cacheMovies.stream().filter(m -> m.getMovieId() == sc.getMovieId()).findFirst().orElse(null);
             if (mv != null && mv.getAgeRate() > 0 && cu.getBirthdate() != null) {
                 int age = java.time.Period.between(cu.getBirthdate(), LocalDate.now()).getYears();
-                if (age < mv.getAgeRate() && !confirmAction("Age Rating Warning",
-                        cu.getCustomerName() + " is " + age + " years old, but '" + mv.getTitle()
-                                + "' is rated +" + mv.getAgeRate() + ". Continue booking anyway?")) {
+                if (age < mv.getAgeRate()) {
+                    showAlert("Entry Denied (Age Restriction)",
+                            cu.getCustomerName() + " is " + age + " years old.\n'" + mv.getTitle()
+                                    + "' requires a minimum age of +" + mv.getAgeRate() + ".\nBooking blocked.");
                     return;
                 }
             }

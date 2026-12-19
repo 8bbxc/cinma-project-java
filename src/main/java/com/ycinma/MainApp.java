@@ -45,6 +45,15 @@ public class MainApp extends Application {
     private final ScreeningDAO screeningDAO = new ScreeningDAO();
     private final ClerkDAO clerkDAO = new ClerkDAO();
 
+    // In-memory cache for instant tab switching
+    private List<Movie> cacheMovies;
+    private List<Screening> cacheScreenings;
+    private List<Customer> cacheCustomers;
+    private List<Clerk> cacheClerks;
+    private List<Snack> cacheSnacks;
+    private List<Booking> cacheBookings;
+    private List<Long> cacheHalls;
+
     @Override
     public void start(Stage stage) {
         Locale.setDefault(Locale.US);
@@ -53,7 +62,6 @@ public class MainApp extends Application {
         root = new BorderPane();
         root.setLeft(buildSidebar());
         root.setTop(buildTopBar());
-        root.setBottom(buildFooterBar());
         root.setCenter(buildDashboardView());
 
         Scene scene = new Scene(root, 1260, 780);
@@ -169,30 +177,19 @@ public class MainApp extends Application {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        statusLabel = new Label("Connecting...");
-        statusLabel.setStyle("-fx-text-fill: #8A6D3B; -fx-font-weight: bold;");
-
-        bar.getChildren().addAll(pageTitle, spacer, statusLabel);
-        return bar;
-    }
-
-    private HBox buildFooterBar() {
-        HBox bar = new HBox(10);
-        bar.setAlignment(Pos.CENTER_RIGHT);
-        bar.setPadding(new Insets(6, 16, 6, 16));
-        bar.setStyle("-fx-background-color: #EDE6DC; -fx-border-color: #DFD5C7; -fx-border-width: 1 0 0 0;");
-
         toastLabel = new Label("");
         toastLabel.setVisible(false);
         toastLabel.setStyle("-fx-background-color: #2E6F40; -fx-text-fill: white; -fx-padding: 4 12 4 12; -fx-background-radius: 4; -fx-font-weight: bold;");
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        Label ver = new Label("YCinema v2.0  |  PostgreSQL + JavaFX + JasperReports");
-        ver.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 11px;");
+        statusLabel = new Label("Connecting...");
+        statusLabel.setStyle("-fx-text-fill: #8A6D3B; -fx-font-weight: bold;");
 
-        bar.getChildren().addAll(toastLabel, spacer, ver);
+        bar.getChildren().addAll(pageTitle, spacer, toastLabel, statusLabel);
         return bar;
+    }
+
+    private void styleTable(TableView<?> table) {
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 
     private void switchView(String title, Node content) {
@@ -253,20 +250,25 @@ public class MainApp extends Application {
 
         CategoryAxis xAxis = new CategoryAxis();
         NumberAxis yAxis = new NumberAxis();
+        yAxis.setMinorTickVisible(false);
+        yAxis.setTickUnit(1);
         BarChart<String, Number> movieChart = new BarChart<>(xAxis, yAxis);
         movieChart.setTitle("Movies by Category");
         movieChart.setLegendVisible(false);
+        movieChart.setAnimated(false);
         movieChart.setPrefHeight(240);
         movieChart.setPrefWidth(460);
 
         PieChart snackChart = new PieChart();
         snackChart.setTitle("Snacks by Category");
+        snackChart.setAnimated(false);
         snackChart.setPrefHeight(240);
         snackChart.setPrefWidth(460);
 
         HBox charts = new HBox(16, wrapCard(movieChart), wrapCard(snackChart));
 
         TableView<Booking> recentTable = new TableView<>();
+        styleTable(recentTable);
         recentTable.setPrefHeight(180);
         recentTable.getColumns().addAll(
                 col("Booking #", "bookingId", 90),
@@ -281,21 +283,18 @@ public class MainApp extends Application {
 
         runBg(() -> {
             try {
-                int m = bookingDAO.countTable("movie");
-                int sc = bookingDAO.countTable("screening");
-                int cu = bookingDAO.countTable("customer");
-                int bk = bookingDAO.countTable("booking");
-                double rev = bookingDAO.totalRevenue();
+                double[] counts = bookingDAO.getDashboardCounts();
                 Map<String, Integer> mGroups = bookingDAO.countByGroup("movie", "catigory");
                 Map<String, Integer> sGroups = bookingDAO.countByGroup("snack", "catigory");
-                List<Booking> allBk = bookingDAO.getAll();
-                List<Booking> recent = allBk.size() > 5 ? allBk.subList(allBk.size() - 5, allBk.size()) : allBk;
+                if (cacheBookings == null) cacheBookings = bookingDAO.getAll();
+                List<Booking> recent = cacheBookings.size() > 5
+                        ? cacheBookings.subList(cacheBookings.size() - 5, cacheBookings.size()) : cacheBookings;
                 Platform.runLater(() -> {
-                    vMovies.setText(String.valueOf(m));
-                    vScreen.setText(String.valueOf(sc));
-                    vCust.setText(String.valueOf(cu));
-                    vBook.setText(String.valueOf(bk));
-                    vRev.setText(String.format(Locale.US, "$%.2f", rev));
+                    vMovies.setText(String.valueOf((int) counts[0]));
+                    vScreen.setText(String.valueOf((int) counts[1]));
+                    vCust.setText(String.valueOf((int) counts[2]));
+                    vBook.setText(String.valueOf((int) counts[3]));
+                    vRev.setText(String.format(Locale.US, "$%.2f", counts[4]));
 
                     XYChart.Series<String, Number> series = new XYChart.Series<>();
                     mGroups.forEach((k, v) -> series.getData().add(new XYChart.Data<>(k, v)));
@@ -340,6 +339,7 @@ public class MainApp extends Application {
         box.setPadding(new Insets(20));
 
         TableView<Movie> table = new TableView<>();
+        styleTable(table);
         table.getColumns().addAll(
                 col("ID", "movieId", 55),
                 col("Title", "title", 190),
@@ -386,6 +386,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         movieDAO.insert(m);
+                        cacheMovies = null;
                         loadMoviesAsync(table, tfSearch.getText());
                         showToast("Movie added!");
                     } catch (Exception ex) {
@@ -415,6 +416,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         movieDAO.update(sel);
+                        cacheMovies = null;
                         loadMoviesAsync(table, tfSearch.getText());
                         showToast("Movie updated!");
                     } catch (Exception ex) {
@@ -434,6 +436,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         movieDAO.delete(sel.getMovieId());
+                        cacheMovies = null;
                         loadMoviesAsync(table, tfSearch.getText());
                         showToast("Movie deleted!");
                     } catch (Exception ex) {
@@ -457,7 +460,8 @@ public class MainApp extends Application {
         String s = q == null ? "" : q.trim().toLowerCase();
         runBg(() -> {
             try {
-                List<Movie> list = movieDAO.getAll();
+                if (cacheMovies == null) cacheMovies = movieDAO.getAll();
+                List<Movie> list = cacheMovies;
                 if (!s.isEmpty()) {
                     list = list.stream()
                             .filter(m -> (m.getTitle() != null && m.getTitle().toLowerCase().contains(s))
@@ -477,6 +481,7 @@ public class MainApp extends Application {
         box.setPadding(new Insets(20));
 
         TableView<Screening> table = new TableView<>();
+        styleTable(table);
         table.getColumns().addAll(
                 col("ID", "screeningId", 55),
                 col("Movie Title", "movieTitle", 220),
@@ -499,7 +504,11 @@ public class MainApp extends Application {
 
         ComboBox<Long> cbHall = new ComboBox<>();
         cbHall.setPromptText("Hall");
-        cbHall.setPrefWidth(85);
+        cbHall.setPrefWidth(115);
+        cbHall.setConverter(new StringConverter<>() {
+            @Override public String toString(Long h) { return h == null ? "" : "Hall " + h; }
+            @Override public Long fromString(String s) { return null; }
+        });
 
         ComboBox<String> cbFormat = new ComboBox<>(FXCollections.observableArrayList("2D", "3D", "IMAX 2D", "IMAX 3D", "4DX"));
         cbFormat.setValue("2D");
@@ -514,8 +523,10 @@ public class MainApp extends Application {
 
         runBg(() -> {
             try {
-                List<Movie> mv = movieDAO.getAll();
-                List<Long> hl = screeningDAO.getHallIds();
+                if (cacheMovies == null) cacheMovies = movieDAO.getAll();
+                if (cacheHalls == null) cacheHalls = screeningDAO.getHallIds();
+                List<Movie> mv = cacheMovies;
+                List<Long> hl = cacheHalls;
                 Platform.runLater(() -> {
                     cbMovie.setItems(FXCollections.observableArrayList(mv));
                     cbHall.setItems(FXCollections.observableArrayList(hl));
@@ -540,6 +551,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         screeningDAO.insert(m.getMovieId(), h, pr, cbFormat.getValue(), 4096, st, en);
+                        cacheScreenings = null;
                         loadScreeningsAsync(table);
                         showToast("Screening scheduled!");
                     } catch (Exception ex) {
@@ -559,6 +571,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         screeningDAO.delete(sel.getScreeningId());
+                        cacheScreenings = null;
                         loadScreeningsAsync(table);
                         showToast("Screening removed!");
                     } catch (Exception ex) {
@@ -577,7 +590,8 @@ public class MainApp extends Application {
     private void loadScreeningsAsync(TableView<Screening> table) {
         runBg(() -> {
             try {
-                List<Screening> list = screeningDAO.getAll();
+                if (cacheScreenings == null) cacheScreenings = screeningDAO.getAll();
+                List<Screening> list = cacheScreenings;
                 Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(list)));
             } catch (Exception ignored) {}
         });
@@ -683,6 +697,7 @@ public class MainApp extends Application {
         chkDiscount.setOnAction(e -> recalc.run());
 
         TableView<Booking> table = new TableView<>();
+        styleTable(table);
         table.getColumns().addAll(
                 col("Booking #", "bookingId", 90),
                 col("Customer ID", "customerId", 100),
@@ -696,11 +711,14 @@ public class MainApp extends Application {
 
         runBg(() -> {
             try {
-                List<Customer> cs = customerDAO.getAll();
-                List<Screening> sc = screeningDAO.getAll();
+                if (cacheCustomers == null) cacheCustomers = customerDAO.getAll();
+                if (cacheScreenings == null) cacheScreenings = screeningDAO.getAll();
+                if (cacheSnacks == null) cacheSnacks = snackDAO.getAll();
+                List<Customer> cs = cacheCustomers;
+                List<Screening> sc = cacheScreenings;
                 List<Snack> sn = new ArrayList<>();
                 sn.add(new Snack(0, "No Snack", "-", 0));
-                sn.addAll(snackDAO.getAll());
+                sn.addAll(cacheSnacks);
                 Platform.runLater(() -> {
                     cbCustomer.setItems(FXCollections.observableArrayList(cs));
                     cbScreening.setItems(FXCollections.observableArrayList(sc));
@@ -731,6 +749,7 @@ public class MainApp extends Application {
                 try {
                     long newId = bookingDAO.createFullBooking(cu.getCustomerId(), sc.getScreeningId(),
                             selectedSeatId[0], base, snackId, qty, finalTotal);
+                    cacheBookings = null;
                     loadBookingsAsync(table, tfSearch.getText());
                     refreshSeats.run();
                     showToast("Booking #" + newId + " confirmed!");
@@ -765,6 +784,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         bookingDAO.delete(sel.getBookingId());
+                        cacheBookings = null;
                         loadBookingsAsync(table, tfSearch.getText());
                         refreshSeats.run();
                         showToast("Booking cancelled!");
@@ -788,7 +808,8 @@ public class MainApp extends Application {
         String q = query == null ? "" : query.trim();
         runBg(() -> {
             try {
-                List<Booking> list = bookingDAO.getAll();
+                if (cacheBookings == null) cacheBookings = bookingDAO.getAll();
+                List<Booking> list = cacheBookings;
                 if (!q.isEmpty()) {
                     list = list.stream()
                             .filter(b -> String.valueOf(b.getBookingId()).contains(q)
@@ -807,6 +828,7 @@ public class MainApp extends Application {
         box.setPadding(new Insets(20));
 
         TableView<Customer> table = new TableView<>();
+        styleTable(table);
         table.getColumns().addAll(
                 col("ID", "customerId", 65),
                 col("Name", "customerName", 210),
@@ -842,6 +864,7 @@ public class MainApp extends Application {
             runBg(() -> {
                 try {
                     customerDAO.insert(cu);
+                    cacheCustomers = null;
                     loadCustomersAsync(table, tfSearch.getText());
                     showToast("Customer added!");
                 } catch (Exception ex) {
@@ -862,6 +885,7 @@ public class MainApp extends Application {
             runBg(() -> {
                 try {
                     customerDAO.update(sel);
+                    cacheCustomers = null;
                     loadCustomersAsync(table, tfSearch.getText());
                     showToast("Customer updated!");
                 } catch (Exception ex) {
@@ -878,6 +902,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         customerDAO.delete(sel.getCustomerId());
+                        cacheCustomers = null;
                         loadCustomersAsync(table, tfSearch.getText());
                         showToast("Customer deleted!");
                     } catch (Exception ex) {
@@ -900,7 +925,8 @@ public class MainApp extends Application {
         String s = q == null ? "" : q.trim().toLowerCase();
         runBg(() -> {
             try {
-                List<Customer> list = customerDAO.getAll();
+                if (cacheCustomers == null) cacheCustomers = customerDAO.getAll();
+                List<Customer> list = cacheCustomers;
                 if (!s.isEmpty()) {
                     list = list.stream()
                             .filter(c -> (c.getCustomerName() != null && c.getCustomerName().toLowerCase().contains(s))
@@ -919,6 +945,7 @@ public class MainApp extends Application {
         box.setPadding(new Insets(20));
 
         TableView<Clerk> table = new TableView<>();
+        styleTable(table);
         table.getColumns().addAll(
                 col("ID", "clerkId", 65),
                 col("Name", "clerkName", 170),
@@ -945,6 +972,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         clerkDAO.insert(ck);
+                        cacheClerks = null;
                         loadClerksAsync(table);
                         showToast("Clerk added!");
                     } catch (Exception ex) {
@@ -964,6 +992,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         clerkDAO.delete(sel.getClerkId());
+                        cacheClerks = null;
                         loadClerksAsync(table);
                         showToast("Clerk deleted!");
                     } catch (Exception ex) {
@@ -982,7 +1011,8 @@ public class MainApp extends Application {
     private void loadClerksAsync(TableView<Clerk> table) {
         runBg(() -> {
             try {
-                List<Clerk> list = clerkDAO.getAll();
+                if (cacheClerks == null) cacheClerks = clerkDAO.getAll();
+                List<Clerk> list = cacheClerks;
                 Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(list)));
             } catch (Exception ignored) {}
         });
@@ -994,6 +1024,7 @@ public class MainApp extends Application {
         box.setPadding(new Insets(20));
 
         TableView<Snack> table = new TableView<>();
+        styleTable(table);
         table.getColumns().addAll(
                 col("ID", "snackId", 65),
                 col("Snack Name", "snackName", 240),
@@ -1022,6 +1053,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         snackDAO.insert(s);
+                        cacheSnacks = null;
                         loadSnacksAsync(table);
                         showToast("Snack added!");
                     } catch (Exception ex) {
@@ -1045,6 +1077,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         snackDAO.update(sel);
+                        cacheSnacks = null;
                         loadSnacksAsync(table);
                         showToast("Snack updated!");
                     } catch (Exception ex) {
@@ -1064,6 +1097,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         snackDAO.delete(sel.getSnackId());
+                        cacheSnacks = null;
                         loadSnacksAsync(table);
                         showToast("Snack deleted!");
                     } catch (Exception ex) {
@@ -1082,7 +1116,8 @@ public class MainApp extends Application {
     private void loadSnacksAsync(TableView<Snack> table) {
         runBg(() -> {
             try {
-                List<Snack> list = snackDAO.getAll();
+                if (cacheSnacks == null) cacheSnacks = snackDAO.getAll();
+                List<Snack> list = cacheSnacks;
                 Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(list)));
             } catch (Exception ignored) {}
         });

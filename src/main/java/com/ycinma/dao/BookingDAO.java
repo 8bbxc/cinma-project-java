@@ -159,6 +159,29 @@ public class BookingDAO {
         }
     }
 
+    public double[] getDashboardCounts() throws SQLException {
+        String sql = "SELECT "
+                + "(SELECT COUNT(*) FROM public.movie) AS c_movie, "
+                + "(SELECT COUNT(*) FROM public.screening) AS c_screen, "
+                + "(SELECT COUNT(*) FROM public.customer) AS c_cust, "
+                + "(SELECT COUNT(*) FROM public.booking) AS c_book, "
+                + "(SELECT COALESCE(SUM(total_price), 0) FROM public.booking) AS s_rev";
+        Connection c = DBConnection.getConnection();
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            if (rs.next()) {
+                return new double[]{
+                        rs.getDouble("c_movie"),
+                        rs.getDouble("c_screen"),
+                        rs.getDouble("c_cust"),
+                        rs.getDouble("c_book"),
+                        rs.getDouble("s_rev")
+                };
+            }
+        }
+        return new double[]{0, 0, 0, 0, 0};
+    }
+
     public Map<String, Integer> countByGroup(String table, String column) throws SQLException {
         Map<String, Integer> map = new LinkedHashMap<>();
         String sql = "SELECT COALESCE(" + column + ", 'Other') AS grp, COUNT(*) AS cnt FROM public." + table + " GROUP BY grp ORDER BY cnt DESC";

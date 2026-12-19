@@ -129,12 +129,20 @@
     -fx-font-weight: bold;
 }
 
-.text-field, .combo-box, .date-picker {
+.text-field, .date-picker {
     -fx-background-color: #FFFFFF;
     -fx-border-color: #D4C8B8;
     -fx-border-radius: 6;
     -fx-background-radius: 6;
     -fx-padding: 6 10 6 10;
+}
+
+.combo-box {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #D4C8B8;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 2 4 2 4;
 }
 
 .default-color0.chart-bar { -fx-bar-fill: #7A2E37; }

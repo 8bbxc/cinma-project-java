@@ -52,9 +52,29 @@ public class ReportManager {
     }
 
     public static void exportPdf(String jrxmlPath, String outputFile) throws Exception {
+        exportPdf(jrxmlPath, new HashMap<>(), outputFile);
+    }
+
+    public static void exportPdf(String jrxmlPath, Map<String, Object> params, String outputFile) throws Exception {
         JasperReport report = compile(jrxmlPath);
         Connection conn = DBConnection.getConnection();
-        JasperPrint print = JasperFillManager.fillReport(report, new HashMap<>(), conn);
+        JasperPrint print = JasperFillManager.fillReport(report, params, conn);
         JasperExportManager.exportReportToPdfFile(print, outputFile);
+    }
+
+    // Export all sample PDFs for offline backup
+    public static void main(String[] args) throws Exception {
+        java.io.File outDir = new java.io.File("docs/sample_reports");
+        outDir.mkdirs();
+        exportPdf("/reports/bookings_report.jrxml", "docs/sample_reports/bookings_report.pdf");
+        exportPdf("/reports/movie_revenue_report.jrxml", "docs/sample_reports/movie_revenue_report.pdf");
+        exportPdf("/reports/schedule_report.jrxml", "docs/sample_reports/schedule_report.pdf");
+        exportPdf("/reports/movies_report.jrxml", "docs/sample_reports/movies_report.pdf");
+        exportPdf("/reports/snacks_report.jrxml", "docs/sample_reports/snacks_report.pdf");
+        Map<String, Object> pm = new HashMap<>();
+        pm.put("BOOKING_ID", 1L);
+        exportPdf("/reports/ticket_receipt.jrxml", pm, "docs/sample_reports/sample_ticket.pdf");
+        exportPdf("/reports/booking_invoice.jrxml", pm, "docs/sample_reports/sample_invoice.pdf");
+        System.out.println("Exported all 7 sample PDFs to docs/sample_reports/");
     }
 }

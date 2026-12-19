@@ -683,7 +683,18 @@ public class MainApp extends Application {
             }
         });
 
-        HBox form = new HBox(8, cbMovie, cbHall, cbFormat, tfPrice, tfStart, tfEnd, btnAdd, btnUpdate, btnDel);
+        Button btnHalls = new Button("Halls");
+        UiTheme.styleLight(btnHalls);
+        btnHalls.setOnAction(e -> {
+            StringBuilder sb = new StringBuilder("Cinema Halls Summary (Capacity: 160 seats each)\n\n");
+            for (Long hid : cacheHalls) {
+                long cnt = cacheScreenings.stream().filter(s -> s.getHallId() == hid).count();
+                sb.append("Hall ").append(hid).append("  |  160 seats  |  ").append(cnt).append(" scheduled show(s)\n");
+            }
+            showAlert("Cinema Halls", sb.toString());
+        });
+
+        HBox form = new HBox(8, cbMovie, cbHall, cbFormat, tfPrice, tfStart, tfEnd, btnAdd, btnUpdate, btnDel, btnHalls);
         VBox.setVgrow(table, Priority.ALWAYS);
         box.getChildren().addAll(form, table);
         return box;
@@ -833,6 +844,23 @@ public class MainApp extends Application {
 
         TableView<Booking> table = new TableView<>();
         UiTheme.styleTable(table);
+        TableColumn<Booking, Object> statusCol = col("Status", "status", 80);
+        statusCol.setCellFactory(tc -> new TableCell<>() {
+            @Override
+            protected void updateItem(Object item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    String s = item.toString();
+                    setText(s);
+                    setStyle("Active".equals(s)
+                            ? "-fx-text-fill: #2E6F40; -fx-font-weight: bold;"
+                            : "-fx-text-fill: #A13D3D; -fx-font-weight: bold;");
+                }
+            }
+        });
         table.getColumns().addAll(
                 col("Booking #", "bookingId", 70),
                 col("Customer", "customerName", 135),
@@ -840,7 +868,7 @@ public class MainApp extends Application {
                 col("Seats", "seatLabel", 80),
                 col("Snacks", "snacksText", 165),
                 col("Total ($)", "totalPrice", 80),
-                col("Status", "status", 80),
+                statusCol,
                 col("Date / Time", "formattedTime", 130)
         );
         table.setItems(FXCollections.observableArrayList(cacheBookings));

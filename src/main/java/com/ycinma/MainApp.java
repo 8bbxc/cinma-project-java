@@ -230,10 +230,22 @@ public class MainApp extends Application {
         root.setCenter(content);
     }
 
+    // Subtle 1-line usage hint bar shown on every page
+    private HBox helpNote(String text) {
+        Label l = new Label("Note: " + text);
+        l.setStyle("-fx-text-fill: #5C4018; -fx-font-size: 12px;");
+        HBox bar = new HBox(l);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setPadding(new Insets(7, 12, 7, 12));
+        bar.setStyle("-fx-background-color: #F6EBD8; -fx-border-color: #E3CFA8; -fx-border-radius: 6; -fx-background-radius: 6;");
+        return bar;
+    }
+
     // Dashboard view (reads directly from cache, instant!)
     private Node buildDashboardView() {
         VBox box = new VBox(16);
         box.setPadding(new Insets(20));
+        box.getChildren().add(helpNote("Overview of your cinema. Use Quick Actions to jump to Booking, Movies, PDF Reports, or Sync DB."));
 
         try {
             ImageView banner = new ImageView(new Image(getClass().getResourceAsStream("/images/cinema_banner.png")));
@@ -540,7 +552,9 @@ public class MainApp extends Application {
 
         HBox form = new HBox(8, tfTitle, tfCat, tfDir, tfLang, tfDur, tfAge, tfYear, tfRate, btnAdd, btnUpdate, btnDetails, btnDel);
         VBox.setVgrow(table, Priority.ALWAYS);
-        box.getChildren().addAll(tfSearch, form, table);
+        box.getChildren().addAll(
+                helpNote("Fill the form to add a movie. Click any row to edit (Update), press Details for description/writer/studio, or Delete."),
+                tfSearch, form, table);
         return box;
     }
 
@@ -731,56 +745,95 @@ public class MainApp extends Application {
 
         HBox form = new HBox(8, cbMovie, cbHall, cbFormat, tfPrice, tfStart, tfEnd, btnAdd, btnUpdate, btnDel, btnHalls);
         VBox.setVgrow(table, Priority.ALWAYS);
-        box.getChildren().addAll(form, table);
+        box.getChildren().addAll(
+                helpNote("Pick a movie, hall, format, price, and start time (end time auto-calculates). Hall time overlaps are blocked automatically."),
+                form, table);
         return box;
     }
 
-    // Visual Halls & Interactive Seat Map Designer (side-by-side cards + clickable theater map)
+    // Completely redesigned simple top-to-bottom Halls & Seats page (with 1-click Add Full Row!)
     private Node buildHallsView() {
-        HBox rootSplit = new HBox(16);
-        rootSplit.setPadding(new Insets(20));
+        VBox page = new VBox(14);
+        page.setPadding(new Insets(20));
 
-        // Left: Hall Cards Panel
-        VBox hallCardsList = new VBox(8);
-        ScrollPane hallScroll = new ScrollPane(hallCardsList);
-        hallScroll.setFitToWidth(true);
-        hallScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
-        VBox.setVgrow(hallScroll, Priority.ALWAYS);
+        page.getChildren().add(helpNote(
+                "Step 1: Pick a hall below.   Step 2: Click any seat to edit its class or delete it.   Use '+ Add Row (8 Seats)' to add a whole VIP/Premium/Standard row in 1 click."));
+
+        // Step 1: Horizontal Hall Picker strip
+        HBox hallTabs = new HBox(8);
+        hallTabs.setAlignment(Pos.CENTER_LEFT);
+        ScrollPane hallStripScroll = new ScrollPane(hallTabs);
+        hallStripScroll.setFitToHeight(true);
+        hallStripScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        hallStripScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        hallStripScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
 
         TextField tfHallId = field("Hall # (auto)");
-        tfHallId.setPrefWidth(105);
-        TextField tfCap = field("Seats (160)");
-        tfCap.setPrefWidth(95);
+        tfHallId.setPrefWidth(100);
+        TextField tfCap = field("Capacity");
+        tfCap.setPrefWidth(90);
         tfCap.setText("160");
 
-        // Right: Visual Seat Map Panel
-        Label lblActiveHall = new Label("Select a Hall on the left");
-        lblActiveHall.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #2E2424;");
+        Button btnAddHall = new Button("+ Add Hall");
+        UiTheme.stylePrimary(btnAddHall);
+        Button btnUpdHall = new Button("Update Cap");
+        UiTheme.styleSecondary(btnUpdHall);
+        Button btnDelHall = new Button("Delete Hall");
+        UiTheme.styleDanger(btnDelHall);
 
-        Label screenBar = new Label("[   C I N E M A    S C R E E N   ]");
-        screenBar.setMaxWidth(Double.MAX_VALUE);
+        HBox hallActions = new HBox(8, new Label("Hall #:"), tfHallId, new Label("Seats:"), tfCap, btnAddHall, btnUpdHall, btnDelHall);
+        hallActions.setAlignment(Pos.CENTER_LEFT);
+        VBox step1Card = wrapCard(new VBox(8, new Label("1. Select or Manage Cinema Halls"), hallStripScroll, hallActions));
+
+        // Step 2: Clean Full-Width Visual Seat Map
+        Label lblHallTitle = new Label("Select a hall above");
+        lblHallTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #2E2424;");
+
+        Label screenBar = new Label("SCREEN");
+        screenBar.setMaxWidth(520);
         screenBar.setAlignment(Pos.CENTER);
-        screenBar.setStyle("-fx-background-color: #2E2424; -fx-text-fill: #C9A15C; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 6; -fx-background-radius: 12 12 3 3;");
+        screenBar.setStyle("-fx-background-color: #2E2424; -fx-text-fill: #C9A15C; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 6 0 6 0; -fx-background-radius: 16 16 4 4;");
+
+        Label legend = new Label("Cream = S (Standard)     •     Gold = A (Premium)     •     Burgundy = B (VIP)");
+        legend.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 12px;");
 
         GridPane seatGrid = new GridPane();
-        seatGrid.setHgap(8);
-        seatGrid.setVgap(8);
+        seatGrid.setHgap(10);
+        seatGrid.setVgap(10);
         seatGrid.setAlignment(Pos.CENTER);
-        seatGrid.setPadding(new Insets(12));
+        seatGrid.setPadding(new Insets(14));
 
-        Label lblSelectedSeat = new Label("Selected Seat: None");
-        lblSelectedSeat.setStyle("-fx-font-weight: bold; -fx-text-fill: #7A2E37;");
+        VBox screenWrap = new VBox(8, screenBar, legend, seatGrid);
+        screenWrap.setAlignment(Pos.CENTER);
 
-        ComboBox<String> cbClass = combo(135);
-        cbClass.setItems(FXCollections.observableArrayList("S (Standard)", "A (Premium)", "B (VIP)"));
-        cbClass.setValue("S (Standard)");
+        ScrollPane mapScroll = new ScrollPane(screenWrap);
+        mapScroll.setFitToWidth(true);
+        mapScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        VBox.setVgrow(mapScroll, Priority.ALWAYS);
+
+        // Step 3: Simple Bottom Seat Controls
+        Label lblSel = new Label("Selected: None");
+        lblSel.setStyle("-fx-font-weight: bold; -fx-text-fill: #7A2E37;");
 
         TextField tfRow = field("Row (A-J)");
-        tfRow.setPrefWidth(80);
-        tfRow.setText("A");
+        tfRow.setPrefWidth(75);
+        tfRow.setText("E");
         TextField tfCol = field("Col (1-16)");
-        tfCol.setPrefWidth(80);
+        tfCol.setPrefWidth(75);
         tfCol.setText("1");
+        ComboBox<String> cbClass = combo(135);
+        cbClass.setItems(FXCollections.observableArrayList("S (Standard)", "A (Premium)", "B (VIP)"));
+        cbClass.setValue("B (VIP)");
+
+        Button btnAddSeat = new Button("+ Add 1 Seat");
+        UiTheme.stylePrimary(btnAddSeat);
+        Button btnAddRow = new Button("+ Add Row (8 Seats)");
+        UiTheme.styleSuccess(btnAddRow);
+        Tooltip.install(btnAddRow, new Tooltip("Adds columns 1..8 for the chosen Row letter and Class in one click"));
+        Button btnSaveCls = new Button("Save Class");
+        UiTheme.styleSecondary(btnSaveCls);
+        Button btnDelSeat = new Button("Delete Seat");
+        UiTheme.styleDanger(btnDelSeat);
 
         final long[] activeHallId = {-1};
         final long[] activeSeatId = {-1};
@@ -793,14 +846,12 @@ public class MainApp extends Application {
             Platform.runLater(() -> {
                 seatGrid.getChildren().clear();
                 activeSeatId[0] = -1;
-                lblSelectedSeat.setText("Selected Seat: None");
-                if (hid < 0) return;
-                lblActiveHall.setText("Hall " + hid + " — Visual Seat Layout");
+                lblSel.setText("Selected: None");
             });
             if (hid < 0) return;
             runBg(() -> {
                 List<long[]> dbSeats = new ArrayList<>();
-                List<String> dbClasses = new ArrayList<>();
+                List<String> dbCls = new ArrayList<>();
                 try {
                     java.sql.Connection conn = DBConnection.getConnection();
                     String sql = "SELECT seat_id, seat_row_alphabet, seat_column_number, COALESCE(seat_class, 'S') "
@@ -810,7 +861,7 @@ public class MainApp extends Application {
                         try (java.sql.ResultSet rs = ps.executeQuery()) {
                             while (rs.next()) {
                                 dbSeats.add(new long[]{rs.getLong(1), rs.getLong(2), rs.getLong(3)});
-                                dbClasses.add(rs.getString(4).trim());
+                                dbCls.add(rs.getString(4).trim());
                             }
                         }
                     }
@@ -818,49 +869,47 @@ public class MainApp extends Application {
 
                 Platform.runLater(() -> {
                     seatGrid.getChildren().clear();
+                    lblHallTitle.setText("2. Hall " + hid + "  —  " + dbSeats.size() + " Seat(s)");
                     if (dbSeats.isEmpty()) {
-                        Label empty = new Label("No seats saved in this hall yet. Use '+ Add Seat' below.");
-                        empty.setStyle("-fx-text-fill: #6B5E58;");
-                        seatGrid.add(empty, 0, 0);
+                        Label emp = new Label("No seats in this hall yet. Choose a Row & Class below and click '+ Add Row (8 Seats)'.");
+                        emp.setStyle("-fx-text-fill: #6B5E58;");
+                        seatGrid.add(emp, 0, 0);
                         return;
                     }
                     Map<Long, List<long[]>> byRow = new TreeMap<>();
-                    Map<Long, String> clsById = new HashMap<>();
+                    Map<Long, String> clsMap = new HashMap<>();
                     for (int i = 0; i < dbSeats.size(); i++) {
                         long[] s = dbSeats.get(i);
                         byRow.computeIfAbsent(s[1], k -> new ArrayList<>()).add(s);
-                        clsById.put(s[0], dbClasses.get(i));
+                        clsMap.put(s[0], dbCls.get(i));
                     }
-                    lblActiveHall.setText("Hall " + hid + "  —  " + dbSeats.size() + " Seat(s)");
                     int rIdx = 0;
                     for (Map.Entry<Long, List<long[]>> entry : byRow.entrySet()) {
-                        long rowNum = entry.getKey();
-                        String rLet = (rowNum >= 1 && rowNum <= 26) ? String.valueOf((char) ('A' + rowNum - 1)) : String.valueOf(rowNum);
-                        Label rLbl = new Label(rLet);
-                        rLbl.setStyle("-fx-font-weight: bold; -fx-text-fill: #6B5E58;");
+                        long rNum = entry.getKey();
+                        String rLet = (rNum >= 1 && rNum <= 26) ? String.valueOf((char) ('A' + rNum - 1)) : String.valueOf(rNum);
+                        Label rLbl = new Label("Row " + rLet);
+                        rLbl.setStyle("-fx-font-weight: bold; -fx-text-fill: #6B5E58; -fx-padding: 0 8 0 0;");
                         seatGrid.add(rLbl, 0, rIdx);
-                        // Ensure strict ascending column order
                         entry.getValue().sort(Comparator.comparingLong(a -> a[2]));
                         int cIdx = 1;
                         for (long[] s : entry.getValue()) {
-                            long sid = s[0];
-                            long colNum = s[2];
-                            String cls = clsById.getOrDefault(sid, "S");
+                            long sid = s[0], colNum = s[2];
+                            String cls = clsMap.getOrDefault(sid, "S");
                             Button b = new Button(rLet + colNum);
-                            b.setPrefSize(54, 34);
-                            String baseStyle = "B".equals(cls)
-                                    ? "-fx-background-color: #F3E0E2; -fx-border-color: #7A2E37; -fx-border-radius: 7; -fx-background-radius: 7; -fx-text-fill: #7A2E37; -fx-font-weight: bold; -fx-cursor: hand;"
+                            b.setPrefSize(56, 36);
+                            String style = "B".equals(cls)
+                                    ? "-fx-background-color: #7A2E37; -fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-background-radius: 7; -fx-cursor: hand;"
                                     : ("A".equals(cls)
-                                    ? "-fx-background-color: #F6EBD8; -fx-border-color: #C9A15C; -fx-border-radius: 7; -fx-background-radius: 7; -fx-text-fill: #5C4018; -fx-font-weight: bold; -fx-cursor: hand;"
-                                    : "-fx-background-color: #EDE6DC; -fx-background-radius: 7; -fx-text-fill: #2E2424; -fx-cursor: hand;");
-                            b.setStyle(baseStyle);
-                            Tooltip.install(b, new Tooltip("Seat ID #" + sid + " | Class: " + cls));
+                                    ? "-fx-background-color: #E7C98F; -fx-text-fill: #2E2424; -fx-font-weight: bold; -fx-background-radius: 7; -fx-cursor: hand;"
+                                    : "-fx-background-color: #EDE6DC; -fx-text-fill: #2E2424; -fx-background-radius: 7; -fx-cursor: hand;");
+                            b.setStyle(style);
+                            Tooltip.install(b, new Tooltip("Seat ID #" + sid + " | Class " + cls));
                             b.setOnAction(ev -> {
                                 activeSeatId[0] = sid;
                                 tfRow.setText(rLet);
                                 tfCol.setText(String.valueOf(colNum));
                                 cbClass.setValue("B".equals(cls) ? "B (VIP)" : ("A".equals(cls) ? "A (Premium)" : "S (Standard)"));
-                                lblSelectedSeat.setText("Selected: " + rLet + colNum + "  (ID #" + sid + ")");
+                                lblSel.setText("Selected: " + rLet + colNum + " (#" + sid + ")");
                             });
                             seatGrid.add(b, cIdx++, rIdx);
                         }
@@ -875,45 +924,39 @@ public class MainApp extends Application {
             try {
                 java.sql.Connection conn = DBConnection.getConnection();
                 String sql = "SELECT h.hall_id, h.hall_total_seats, "
-                        + "(SELECT COUNT(*) FROM public.screening s WHERE s.hall_id = h.hall_id), "
                         + "(SELECT COUNT(*) FROM public.seat se WHERE se.hall_id = h.hall_id) "
                         + "FROM public.hall h ORDER BY h.hall_id";
                 try (java.sql.Statement st = conn.createStatement();
                      java.sql.ResultSet rs = st.executeQuery(sql)) {
-                    while (rs.next()) halls.add(new long[]{rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4)});
+                    while (rs.next()) halls.add(new long[]{rs.getLong(1), rs.getLong(2), rs.getLong(3)});
                 }
             } catch (Exception ignored) {}
-
             Platform.runLater(() -> {
-                hallCardsList.getChildren().clear();
-                for (long[] h : halls) {
-                    boolean isSel = activeHallId[0] == h[0];
-                    Button card = new Button("Hall " + h[0] + "\n" + h[1] + " capacity  •  " + h[2] + " shows  •  " + h[3] + " seats");
-                    card.setMaxWidth(Double.MAX_VALUE);
-                    card.setAlignment(Pos.CENTER_LEFT);
-                    card.setStyle(isSel
-                            ? "-fx-background-color: #7A2E37; -fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 12; -fx-cursor: hand;"
-                            : "-fx-background-color: #FAF7F2; -fx-border-color: #E2D9CC; -fx-border-radius: 8; -fx-background-radius: 8; -fx-text-fill: #2E2424; -fx-padding: 12; -fx-cursor: hand;");
-                    card.setOnAction(ev -> {
-                        activeHallId[0] = h[0];
-                        tfHallId.setText(String.valueOf(h[0]));
-                        tfCap.setText(String.valueOf(h[1]));
-                        loadHallsRef[0].run();
-                        loadSeatsRef[0].run();
-                    });
-                    hallCardsList.getChildren().add(card);
-                }
+                hallTabs.getChildren().clear();
                 if (activeHallId[0] < 0 && !halls.isEmpty()) {
                     activeHallId[0] = halls.get(0)[0];
                     tfHallId.setText(String.valueOf(halls.get(0)[0]));
                     tfCap.setText(String.valueOf(halls.get(0)[1]));
                     loadSeatsRef[0].run();
                 }
+                for (long[] h : halls) {
+                    boolean sel = h[0] == activeHallId[0];
+                    Button pill = new Button("Hall " + h[0] + "  (" + h[2] + "/" + h[1] + ")");
+                    pill.setStyle(sel
+                            ? "-fx-background-color: #7A2E37; -fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-padding: 8 16 8 16; -fx-background-radius: 18; -fx-cursor: hand;"
+                            : "-fx-background-color: #EDE6DC; -fx-text-fill: #2E2424; -fx-padding: 8 16 8 16; -fx-background-radius: 18; -fx-cursor: hand;");
+                    pill.setOnAction(ev -> {
+                        activeHallId[0] = h[0];
+                        tfHallId.setText(String.valueOf(h[0]));
+                        tfCap.setText(String.valueOf(h[1]));
+                        loadHallsRef[0].run();
+                        loadSeatsRef[0].run();
+                    });
+                    hallTabs.getChildren().add(pill);
+                }
             });
         });
 
-        Button btnAddHall = new Button("+ Add");
-        UiTheme.stylePrimary(btnAddHall);
         btnAddHall.setOnAction(e -> {
             try {
                 long cap = Long.parseLong(tfCap.getText().trim());
@@ -929,24 +972,19 @@ public class MainApp extends Application {
                                 if (rs.next()) newId = rs.getLong(1);
                             }
                         }
-                        try (java.sql.PreparedStatement ps = conn.prepareStatement(
-                                "INSERT INTO public.hall (hall_id, hall_total_seats) VALUES (?, ?)")) {
+                        try (java.sql.PreparedStatement ps = conn.prepareStatement("INSERT INTO public.hall (hall_id, hall_total_seats) VALUES (?, ?)")) {
                             ps.setLong(1, newId); ps.setLong(2, cap); ps.executeUpdate();
                         }
                         cacheHalls = screeningDAO.getHallIds();
                         activeHallId[0] = newId;
                         loadHallsRef[0].run();
                         loadSeatsRef[0].run();
-                        showToast("Added Hall " + newId + "!");
-                    } catch (Exception ex) {
-                        Platform.runLater(() -> showAlert("Error", ex.getMessage()));
-                    }
+                        showToast("Added Hall " + newId);
+                    } catch (Exception ex) { Platform.runLater(() -> showAlert("Error", ex.getMessage())); }
                 });
             } catch (Exception ex) { showAlert("Input Error", "Enter valid numbers."); }
         });
 
-        Button btnUpdHall = new Button("Update");
-        UiTheme.styleSecondary(btnUpdHall);
         btnUpdHall.setOnAction(e -> {
             if (activeHallId[0] < 0) return;
             long hid = activeHallId[0];
@@ -955,8 +993,7 @@ public class MainApp extends Application {
                 runBg(() -> {
                     try {
                         java.sql.Connection conn = DBConnection.getConnection();
-                        try (java.sql.PreparedStatement ps = conn.prepareStatement(
-                                "UPDATE public.hall SET hall_total_seats = ? WHERE hall_id = ?")) {
+                        try (java.sql.PreparedStatement ps = conn.prepareStatement("UPDATE public.hall SET hall_total_seats = ? WHERE hall_id = ?")) {
                             ps.setLong(1, cap); ps.setLong(2, hid); ps.executeUpdate();
                         }
                         loadHallsRef[0].run();
@@ -966,8 +1003,6 @@ public class MainApp extends Application {
             } catch (Exception ex) { showAlert("Input Error", "Invalid capacity."); }
         });
 
-        Button btnDelHall = new Button("Delete");
-        UiTheme.styleDanger(btnDelHall);
         btnDelHall.setOnAction(e -> {
             long hid = activeHallId[0];
             if (hid < 0 || !confirmAction("Delete Hall", "Delete Hall " + hid + "?")) return;
@@ -986,10 +1021,8 @@ public class MainApp extends Application {
             });
         });
 
-        Button btnAddSeat = new Button("+ Add Seat");
-        UiTheme.stylePrimary(btnAddSeat);
         btnAddSeat.setOnAction(e -> {
-            if (activeHallId[0] < 0) { showAlert("Select Hall", "Select a hall on the left first."); return; }
+            if (activeHallId[0] < 0) { showAlert("Select Hall", "Pick a hall first."); return; }
             String rTxt = tfRow.getText().trim().toUpperCase();
             if (rTxt.isEmpty() || rTxt.charAt(0) < 'A' || rTxt.charAt(0) > 'Z') { showAlert("Validation", "Row must be A-Z."); return; }
             long rNum = rTxt.charAt(0) - 'A' + 1;
@@ -1012,15 +1045,49 @@ public class MainApp extends Application {
                         }
                         loadHallsRef[0].run();
                         loadSeatsRef[0].run();
-                        showToast("Added seat " + rTxt.charAt(0) + cNum);
+                        showToast("Added " + rTxt.charAt(0) + cNum);
                     } catch (Exception ex) { Platform.runLater(() -> showAlert("Error", ex.getMessage())); }
                 });
             } catch (Exception ex) { showAlert("Input Error", "Column must be a number."); }
         });
 
-        Button btnUpdSeat = new Button("Save Class");
-        UiTheme.styleSecondary(btnUpdSeat);
-        btnUpdSeat.setOnAction(e -> {
+        // 1-click full row generator (adds columns 1..8 for the chosen row letter and class)
+        btnAddRow.setOnAction(e -> {
+            if (activeHallId[0] < 0) { showAlert("Select Hall", "Pick a hall first."); return; }
+            String rTxt = tfRow.getText().trim().toUpperCase();
+            if (rTxt.isEmpty() || rTxt.charAt(0) < 'A' || rTxt.charAt(0) > 'Z') { showAlert("Validation", "Row must be A-Z."); return; }
+            long rNum = rTxt.charAt(0) - 'A' + 1;
+            String cls = cbClass.getValue().substring(0, 1);
+            long hid = activeHallId[0];
+            runBg(() -> {
+                try {
+                    java.sql.Connection conn = DBConnection.getConnection();
+                    conn.setAutoCommit(false);
+                    long nextSid = 1;
+                    try (java.sql.Statement st = conn.createStatement();
+                         java.sql.ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(seat_id), 0) + 1 FROM public.seat")) {
+                        if (rs.next()) nextSid = rs.getLong(1);
+                    }
+                    try (java.sql.PreparedStatement chk = conn.prepareStatement("SELECT 1 FROM public.seat WHERE hall_id=? AND seat_row_alphabet=? AND seat_column_number=?");
+                         java.sql.PreparedStatement ins = conn.prepareStatement("INSERT INTO public.seat (seat_id, hall_id, seat_column_number, seat_row_alphabet, seat_class) VALUES (?, ?, ?, ?, ?)")) {
+                        for (int c = 1; c <= 8; c++) {
+                            chk.setLong(1, hid); chk.setLong(2, rNum); chk.setLong(3, c);
+                            try (java.sql.ResultSet rs = chk.executeQuery()) { if (rs.next()) continue; }
+                            ins.setLong(1, nextSid++); ins.setLong(2, hid); ins.setLong(3, c); ins.setLong(4, rNum); ins.setString(5, cls);
+                            ins.addBatch();
+                        }
+                        ins.executeBatch();
+                    }
+                    conn.commit();
+                    conn.setAutoCommit(true);
+                    loadHallsRef[0].run();
+                    loadSeatsRef[0].run();
+                    showToast("Added full Row " + rTxt.charAt(0) + " (" + cls + ")");
+                } catch (Exception ex) { Platform.runLater(() -> showAlert("Error", ex.getMessage())); }
+            });
+        });
+
+        btnSaveCls.setOnAction(e -> {
             if (activeSeatId[0] < 0) { showAlert("Select Seat", "Click a seat on the map first."); return; }
             long sid = activeSeatId[0];
             String cls = cbClass.getValue().substring(0, 1);
@@ -1031,13 +1098,11 @@ public class MainApp extends Application {
                         ps.setString(1, cls); ps.setLong(2, sid); ps.executeUpdate();
                     }
                     loadSeatsRef[0].run();
-                    showToast("Updated seat #" + sid + " to " + cls);
+                    showToast("Seat updated to " + cls);
                 } catch (Exception ex) { Platform.runLater(() -> showAlert("Error", ex.getMessage())); }
             });
         });
 
-        Button btnDelSeat = new Button("Delete Seat");
-        UiTheme.styleDanger(btnDelSeat);
         btnDelSeat.setOnAction(e -> {
             if (activeSeatId[0] < 0 || !confirmAction("Delete Seat", "Delete seat #" + activeSeatId[0] + "?")) return;
             long sid = activeSeatId[0];
@@ -1056,32 +1121,14 @@ public class MainApp extends Application {
 
         loadHallsRef[0].run();
 
-        VBox leftCard = wrapCard(new VBox(10,
-                new Label("Cinema Halls"),
-                hallScroll,
-                new Separator(),
-                new HBox(6, tfHallId, tfCap),
-                new HBox(6, btnAddHall, btnUpdHall, btnDelHall)
-        ));
-        leftCard.setPrefWidth(295);
-        leftCard.setMinWidth(280);
+        HBox editorBar = new HBox(8, lblSel, new Label("Row:"), tfRow, new Label("Col:"), tfCol, new Label("Class:"), cbClass, btnAddSeat, btnAddRow, btnSaveCls, btnDelSeat);
+        editorBar.setAlignment(Pos.CENTER_LEFT);
 
-        Label legend = new Label("Legend:   Cream = S (Standard)   •   Gold = A (Premium)   •   Burgundy = B (VIP)");
-        legend.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 12px;");
+        VBox mapCard = wrapCard(new VBox(10, lblHallTitle, mapScroll, new Separator(), editorBar));
+        VBox.setVgrow(mapCard, Priority.ALWAYS);
 
-        ScrollPane mapScroll = new ScrollPane(seatGrid);
-        mapScroll.setFitToWidth(true);
-        mapScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
-        VBox.setVgrow(mapScroll, Priority.ALWAYS);
-
-        HBox seatEditor = new HBox(8, lblSelectedSeat, tfRow, tfCol, cbClass, btnAddSeat, btnUpdSeat, btnDelSeat);
-        seatEditor.setAlignment(Pos.CENTER_LEFT);
-
-        VBox rightCard = wrapCard(new VBox(10, lblActiveHall, screenBar, legend, mapScroll, new Separator(), seatEditor));
-        HBox.setHgrow(rightCard, Priority.ALWAYS);
-
-        rootSplit.getChildren().addAll(leftCard, rightCard);
-        return rootSplit;
+        page.getChildren().addAll(step1Card, mapCard);
+        return page;
     }
 
     // Bookings & Seats + Multi-Seat + Multi-Snack Cart (no button truncation, no seat FK bug)
@@ -1437,7 +1484,9 @@ public class MainApp extends Application {
                 new HBox(12, new Label("Hall Seat Map (Click one or more available seats)"), screenDir),
                 seatGrid));
         VBox.setVgrow(table, Priority.ALWAYS);
-        box.getChildren().addAll(row1, row2, row3, seatCard, bkStats, table);
+        box.getChildren().addAll(
+                helpNote("1) Pick Customer & Screening.  2) Click seats (age check applies automatically).  3) Add snacks & discount, then Confirm Booking."),
+                row1, row2, row3, seatCard, bkStats, table);
         return box;
     }
 
@@ -1556,7 +1605,9 @@ public class MainApp extends Application {
 
         HBox form = new HBox(8, tfName, cbGender, dpBirth, tfPhone, btnAdd, btnUpdate, btnDel);
         VBox.setVgrow(table, Priority.ALWAYS);
-        box.getChildren().addAll(tfSearch, form, table);
+        box.getChildren().addAll(
+                helpNote("Register or update customers. Age is calculated automatically from birthdate and checked during booking."),
+                tfSearch, form, table);
         return box;
     }
 
@@ -1690,7 +1741,9 @@ public class MainApp extends Application {
 
         HBox form = new HBox(8, tfName, cbGender, tfAddr, dpBirth, tfShift, btnAdd, btnUpdate, btnDel);
         VBox.setVgrow(table, Priority.ALWAYS);
-        box.getChildren().addAll(tfSearch, form, table);
+        box.getChildren().addAll(
+                helpNote("Manage cinema staff. Shift time (HH:MM) sets Morning / Evening / Night and monthly salary automatically."),
+                tfSearch, form, table);
         return box;
     }
 
@@ -1799,7 +1852,9 @@ public class MainApp extends Application {
 
         HBox form = new HBox(8, tfName, tfCat, tfPrice, btnAdd, btnUpdate, btnDel);
         VBox.setVgrow(table, Priority.ALWAYS);
-        box.getChildren().addAll(tfSearch, form, table);
+        box.getChildren().addAll(
+                helpNote("Manage concession snacks and prices. Updated prices appear immediately inside the Bookings snack cart."),
+                tfSearch, form, table);
         return box;
     }
 
@@ -1846,6 +1901,7 @@ public class MainApp extends Application {
         UiTheme.styleCard(quickTicket);
 
         wrap.getChildren().addAll(
+                helpNote("Choose a booking to print its Ticket or Invoice, or preview/export any SQL report below to PDF using JasperReports."),
                 quickTicket,
                 reportCard("Bookings & Revenue Report", "All bookings, customer names, totals, and grand revenue.",
                         "/reports/bookings_report.jrxml", "bookings_report.pdf"),

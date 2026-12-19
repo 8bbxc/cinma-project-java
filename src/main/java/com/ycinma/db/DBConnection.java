@@ -9,10 +9,11 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 
-// Database connection manager (reads .env)
+// Simple DB connection with reuse for faster speed
 public class DBConnection {
 
     private static final Map<String, String> env = loadEnv();
+    private static Connection sharedConn;
 
     private static Map<String, String> loadEnv() {
         Map<String, String> map = new HashMap<>();
@@ -27,7 +28,6 @@ public class DBConnection {
                 map.put(parts[0].trim(), parts[1].trim());
             }
         } catch (IOException ignored) {
-            // Fall back to system env vars
         }
         return map;
     }
@@ -39,8 +39,10 @@ public class DBConnection {
         return (sys != null && !sys.isEmpty()) ? sys : fallback;
     }
 
-    // Open PostgreSQL connection
-    public static Connection getConnection() throws SQLException {
+    public static synchronized Connection getConnection() throws SQLException {
+        if (sharedConn != null && !sharedConn.isClosed() && sharedConn.isValid(2)) {
+            return sharedConn;
+        }
         String host = get("DB_HOST", "localhost");
         String port = get("DB_PORT", "5432");
         String name = get("DB_NAME", "postgres");
@@ -48,13 +50,15 @@ public class DBConnection {
         String pass = get("DB_PASSWORD", "");
         String ssl = get("DB_SSLMODE", "require");
 
-        String url = "jdbc:postgresql://" + host + ":" + port + "/" + name + "?sslmode=" + ssl;
-        return DriverManager.getConnection(url, user, pass);
+        String url = "jdbc:postgresql://" + host + ":" + port + "/" + name
+                + "?sslmode=" + ssl + "&connectTimeout=5&socketTimeout=10";
+        sharedConn = DriverManager.getConnection(url, user, pass);
+        return sharedConn;
     }
 
-    // Quick connection test
     public static boolean testConnection() {
-        try (Connection c = getConnection()) {
+        try {
+            Connection c = getConnection();
             return c != null && !c.isClosed();
         } catch (SQLException e) {
             return false;

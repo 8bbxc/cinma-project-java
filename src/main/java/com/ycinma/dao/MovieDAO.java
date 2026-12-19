@@ -12,8 +12,8 @@ public class MovieDAO {
     public List<Movie> getAll() throws SQLException {
         List<Movie> list = new ArrayList<>();
         String sql = "SELECT * FROM public.movie ORDER BY movie_id";
-        try (Connection c = DBConnection.getConnection();
-             Statement st = c.createStatement();
+        Connection c = DBConnection.getConnection();
+        try (Statement st = c.createStatement();
              ResultSet rs = st.executeQuery(sql)) {
             while (rs.next()) {
                 list.add(new Movie(
@@ -37,8 +37,8 @@ public class MovieDAO {
 
     public void insert(Movie m) throws SQLException {
         String sql = "INSERT INTO public.movie (catigory, director, title, descreption, script_author, language, duration, age_rate, production_company, average_rating, release_year) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        try (Connection c = DBConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
+        Connection c = DBConnection.getConnection();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, m.getCategory());
             ps.setString(2, m.getDirector());
             ps.setString(3, m.getTitle());
@@ -56,8 +56,8 @@ public class MovieDAO {
 
     public void delete(long id) throws SQLException {
         String sql = "DELETE FROM public.movie WHERE movie_id = ?";
-        try (Connection c = DBConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
+        Connection c = DBConnection.getConnection();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, id);
             ps.executeUpdate();
         }

@@ -12,8 +12,8 @@ public class CustomerDAO {
     public List<Customer> getAll() throws SQLException {
         List<Customer> list = new ArrayList<>();
         String sql = "SELECT * FROM public.customer ORDER BY customer_id";
-        try (Connection c = DBConnection.getConnection();
-             Statement st = c.createStatement();
+        Connection c = DBConnection.getConnection();
+        try (Statement st = c.createStatement();
              ResultSet rs = st.executeQuery(sql)) {
             while (rs.next()) {
                 Date d = rs.getDate("birthdate");
@@ -31,8 +31,8 @@ public class CustomerDAO {
 
     public void insert(Customer cu) throws SQLException {
         String sql = "INSERT INTO public.customer (customer_name, gender, birthdate, customer_phone) VALUES (?, ?, ?, ?)";
-        try (Connection c = DBConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
+        Connection c = DBConnection.getConnection();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, cu.getCustomerName());
             ps.setString(2, cu.getGender());
             ps.setDate(3, cu.getBirthdate() != null ? Date.valueOf(cu.getBirthdate()) : null);
@@ -43,8 +43,8 @@ public class CustomerDAO {
 
     public void delete(long id) throws SQLException {
         String sql = "DELETE FROM public.customer WHERE customer_id = ?";
-        try (Connection c = DBConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
+        Connection c = DBConnection.getConnection();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, id);
             ps.executeUpdate();
         }

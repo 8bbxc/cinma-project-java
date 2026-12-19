@@ -98,21 +98,21 @@ public class MainApp extends Application {
 
     private void preloadAllAsync() {
         runBg(() -> {
-            boolean ok = DBConnection.testConnection();
-            if (ok) {
-                try {
-                    cacheMovies = movieDAO.getAll();
-                    cacheScreenings = screeningDAO.getAll();
-                    cacheCustomers = customerDAO.getAll();
-                    cacheClerks = clerkDAO.getAll();
-                    cacheSnacks = snackDAO.getAll();
-                    cacheBookings = bookingDAO.getAll();
-                    cacheHalls = screeningDAO.getHallIds();
-                } catch (Exception ignored) {}
-            }
-            Platform.runLater(() -> {
-                switchView(navDash, "Dashboard", buildDashboardView());
-            });
+            try {
+                // Skip separate testConnection() round-trip for faster startup
+                cacheMovies = movieDAO.getAll();
+                cacheScreenings = screeningDAO.getAll();
+                cacheSnacks = snackDAO.getAll();
+                cacheBookings = bookingDAO.getAll();
+                cacheHalls = screeningDAO.getHallIds();
+            } catch (Exception ignored) {}
+            Platform.runLater(() -> switchView(navDash, "Dashboard", buildDashboardView()));
+
+            // Load remaining tables silently after Dashboard is already visible
+            try {
+                cacheCustomers = customerDAO.getAll();
+                cacheClerks = clerkDAO.getAll();
+            } catch (Exception ignored) {}
         });
     }
 
@@ -1018,14 +1018,20 @@ public class MainApp extends Application {
         });
 
         loadHallsData.run();
-        HBox topBar = new HBox(8, new Label("Hall #:"), tfHallId, new Label("Capacity:"), tfCap, btnAddHall, btnUpdateHall, btnDelHall);
+        Label hallHint = new Label("1. Halls: Leave Hall # empty to auto-number, or click a row to edit/delete capacity.");
+        hallHint.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 12px;");
+        HBox topBar = new HBox(8, new Label("Hall #:"), tfHallId, new Label("Total Seats:"), tfCap, btnAddHall, btnUpdateHall, btnDelHall);
         topBar.setAlignment(Pos.CENTER_LEFT);
-        HBox seatBar = new HBox(8, lblSeats, tfRow, tfCol, cbSeatClass, btnAddSeat, btnUpdateSeat, btnDelSeat);
+        VBox hallControls = wrapCard(new VBox(6, hallHint, topBar));
+
+        Label seatHint = new Label("2. Seats: Click a hall above, then add, update class, or delete seats  (S = Standard, A = Premium, B = VIP).");
+        seatHint.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 12px;");
+        HBox seatBar = new HBox(8, lblSeats, new Label("Row:"), tfRow, new Label("Col:"), tfCol, new Label("Class:"), cbSeatClass, btnAddSeat, btnUpdateSeat, btnDelSeat);
         seatBar.setAlignment(Pos.CENTER_LEFT);
-        Label legend = new Label("Seat Classes:   S = Standard   |   A = Premium   |   B = VIP");
-        legend.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 12px;");
+        VBox seatControls = wrapCard(new VBox(6, seatHint, seatBar));
+
         VBox.setVgrow(seatTable, Priority.ALWAYS);
-        box.getChildren().addAll(topBar, hallTable, legend, seatBar, seatTable);
+        box.getChildren().addAll(hallControls, hallTable, seatControls, seatTable);
         return box;
     }
 

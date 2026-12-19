@@ -1,13 +1,17 @@
 package com.ycinma;
 
 import com.ycinma.dao.BookingDAO;
+import com.ycinma.dao.ClerkDAO;
 import com.ycinma.dao.CustomerDAO;
 import com.ycinma.dao.MovieDAO;
+import com.ycinma.dao.ScreeningDAO;
 import com.ycinma.dao.SnackDAO;
 import com.ycinma.db.DBConnection;
 import com.ycinma.model.Booking;
+import com.ycinma.model.Clerk;
 import com.ycinma.model.Customer;
 import com.ycinma.model.Movie;
+import com.ycinma.model.Screening;
 import com.ycinma.model.Snack;
 import com.ycinma.report.ReportManager;
 import java.time.LocalDate;
@@ -40,6 +44,8 @@ public class MainApp extends Application {
     private final CustomerDAO customerDAO = new CustomerDAO();
     private final SnackDAO snackDAO = new SnackDAO();
     private final BookingDAO bookingDAO = new BookingDAO();
+    private final ScreeningDAO screeningDAO = new ScreeningDAO();
+    private final ClerkDAO clerkDAO = new ClerkDAO();
 
     @Override
     public void start(Stage stage) {
@@ -104,7 +110,9 @@ public class MainApp extends Application {
 
         Button btnDash = navButton("Dashboard", () -> switchView("Dashboard", buildDashboardView()));
         Button btnMovies = navButton("Movies", () -> switchView("Movies", buildMoviesView()));
+        Button btnScreenings = navButton("Screenings", () -> switchView("Screenings", buildScreeningsView()));
         Button btnCustomers = navButton("Customers", () -> switchView("Customers", buildCustomersView()));
+        Button btnClerks = navButton("Clerks", () -> switchView("Clerks", buildClerksView()));
         Button btnSnacks = navButton("Snacks", () -> switchView("Snacks", buildSnacksView()));
         Button btnBookings = navButton("Bookings", () -> switchView("Bookings", buildBookingsView()));
         Button btnReports = navButton("Reports (PDF)", () -> switchView("Reports & Printing", buildReportsView()));
@@ -116,7 +124,7 @@ public class MainApp extends Application {
         Label team = new Label("Team: Yazan, Yaman, Baraa");
         team.setStyle("-fx-text-fill: #B8ABA0; -fx-font-size: 11px; -fx-padding: 6 4 0 6;");
 
-        box.getChildren().addAll(brand, btnDash, btnMovies, btnCustomers, btnSnacks, btnBookings, btnReports, spacer, team);
+        box.getChildren().addAll(brand, btnDash, btnMovies, btnScreenings, btnCustomers, btnClerks, btnSnacks, btnBookings, btnReports, spacer, team);
         return box;
     }
 
@@ -509,6 +517,60 @@ public class MainApp extends Application {
                 Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(finalList)));
             } catch (Exception ignored) {}
         });
+    }
+
+    // Screenings view
+    private Node buildScreeningsView() {
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(20));
+
+        TableView<Screening> table = new TableView<>();
+        table.getColumns().addAll(
+                col("ID", "screeningId", 70),
+                col("Movie ID", "movieId", 90),
+                col("Hall ID", "hallId", 90),
+                col("Price ($)", "ticketPrice", 100),
+                col("Type", "screeningType", 120),
+                col("Resolution", "screeningResolution", 110),
+                col("Start", "startTime", 110),
+                col("End", "endTime", 110)
+        );
+        runBg(() -> {
+            try {
+                List<Screening> list = screeningDAO.getAll();
+                Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(list)));
+            } catch (Exception ignored) {}
+        });
+
+        VBox.setVgrow(table, Priority.ALWAYS);
+        box.getChildren().add(table);
+        return box;
+    }
+
+    // Clerks view
+    private Node buildClerksView() {
+        VBox box = new VBox(12);
+        box.setPadding(new Insets(20));
+
+        TableView<Clerk> table = new TableView<>();
+        table.getColumns().addAll(
+                col("ID", "clerkId", 70),
+                col("Name", "clerkName", 180),
+                col("Gender", "clerkGender", 90),
+                col("Address", "clerkAddress", 200),
+                col("Birthdate", "clerkBirthDate", 120),
+                col("Shift", "shift", 100)
+        );
+        runBg(() -> {
+            try {
+                List<Clerk> list = clerkDAO.getAll();
+                Platform.runLater(() -> table.setItems(FXCollections.observableArrayList(list)));
+            } catch (Exception ignored) {}
+        });
+
+        VBox.setVgrow(table, Priority.ALWAYS);
+        box.getChildren().add(table);
+        return box;
     }
 
     // Reports view (JasperReports)

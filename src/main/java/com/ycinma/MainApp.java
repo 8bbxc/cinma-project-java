@@ -103,8 +103,6 @@ public class MainApp extends Application {
                 cacheMovies = movieDAO.getAll();
                 cacheScreenings = screeningDAO.getAll();
                 cacheSnacks = snackDAO.getAll();
-                // Auto-deactivate any bookings whose date + screening end time have passed
-                try { bookingDAO.deactivateExpiredBookings(); } catch (Exception ignored) {}
                 cacheBookings = bookingDAO.getAll();
                 cacheHalls = screeningDAO.getHallIds();
             } catch (Exception ignored) {}
@@ -1337,9 +1335,13 @@ public class MainApp extends Application {
                 } else {
                     String s = item.toString();
                     setText(s);
-                    setStyle("Active".equals(s)
-                            ? "-fx-text-fill: #2E6F40; -fx-font-weight: bold;"
-                            : "-fx-text-fill: #A13D3D; -fx-font-weight: bold;");
+                    if ("Active".equals(s)) {
+                        setStyle("-fx-text-fill: #2E6F40; -fx-font-weight: bold;");
+                    } else if ("Watched".equals(s)) {
+                        setStyle("-fx-text-fill: #8B6B2E; -fx-font-weight: bold;");
+                    } else {
+                        setStyle("-fx-text-fill: #A13D3D; -fx-font-weight: bold;");
+                    }
                 }
             }
         });
@@ -1402,9 +1404,7 @@ public class MainApp extends Application {
                 try {
                     long newId = bookingDAO.createFullBooking(cu.getCustomerId(), sc.getScreeningId(),
                             sc.getHallId(), seatsCopy, unitTicket, cartCopy, finalTotal);
-                    // Auto-deactivate any bookings whose date + screening end time have passed
-                try { bookingDAO.deactivateExpiredBookings(); } catch (Exception ignored) {}
-                cacheBookings = bookingDAO.getAll();
+                    cacheBookings = bookingDAO.getAll();
                     cacheSnacks = snackDAO.getAll();
                     Platform.runLater(() -> {
                         btnBook.setDisable(false);
@@ -1462,10 +1462,11 @@ public class MainApp extends Application {
         bkStats.setStyle("-fx-text-fill: #6B5E58; -fx-font-size: 12px; -fx-font-weight: bold;");
 
         Runnable refreshStats = () -> {
-            long activeCnt = cacheBookings.stream().filter(Booking::isActive).count();
-            long cancelledCnt = cacheBookings.size() - activeCnt;
-            double activeSum = cacheBookings.stream().filter(Booking::isActive).mapToDouble(Booking::getTotalPrice).sum();
-            bkStats.setText(String.format(Locale.US, "Active: %d   |   Cancelled: %d   |   Active Total: $%.2f", activeCnt, cancelledCnt, activeSum));
+            long activeCnt = cacheBookings.stream().filter(b -> "Active".equals(b.getStatus())).count();
+            long watchedCnt = cacheBookings.stream().filter(b -> "Watched".equals(b.getStatus())).count();
+            long cancelledCnt = cacheBookings.stream().filter(b -> "Cancelled".equals(b.getStatus())).count();
+            double validSum = cacheBookings.stream().filter(Booking::isActive).mapToDouble(Booking::getTotalPrice).sum();
+            bkStats.setText(String.format(Locale.US, "Active: %d   |   Watched: %d   |   Cancelled: %d   |   Total (Valid): $%.2f", activeCnt, watchedCnt, cancelledCnt, validSum));
         };
         refreshStats.run();
 
@@ -1634,9 +1635,7 @@ public class MainApp extends Application {
                 try {
                     customerDAO.update(sel);
                     cacheCustomers = customerDAO.getAll();
-                    // Auto-deactivate any bookings whose date + screening end time have passed
-                try { bookingDAO.deactivateExpiredBookings(); } catch (Exception ignored) {}
-                cacheBookings = bookingDAO.getAll();
+                    cacheBookings = bookingDAO.getAll();
                     Platform.runLater(() -> filterCustomers(table, tfSearch.getText()));
                     showToast("Customer updated!");
                 } catch (Exception ex) {

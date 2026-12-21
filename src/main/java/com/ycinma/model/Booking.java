@@ -1,6 +1,8 @@
 package com.ycinma.model;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 // Booking model
@@ -17,12 +19,22 @@ public class Booking {
     private double totalPrice;
     private LocalDateTime timestamp;
     private boolean active;
+    private LocalTime screeningStart;
+    private LocalTime screeningEnd;
 
     public Booking() {}
 
     public Booking(long bookingId, long customerId, String customerName, long ticketId,
                    String movieTitle, String seatLabel, String snacksText,
                    double totalPrice, LocalDateTime timestamp, boolean active) {
+        this(bookingId, customerId, customerName, ticketId, movieTitle, seatLabel, snacksText,
+                totalPrice, timestamp, active, null, null);
+    }
+
+    public Booking(long bookingId, long customerId, String customerName, long ticketId,
+                   String movieTitle, String seatLabel, String snacksText,
+                   double totalPrice, LocalDateTime timestamp, boolean active,
+                   LocalTime screeningStart, LocalTime screeningEnd) {
         this.bookingId = bookingId;
         this.customerId = customerId;
         this.customerName = customerName;
@@ -33,11 +45,35 @@ public class Booking {
         this.totalPrice = totalPrice;
         this.timestamp = timestamp;
         this.active = active;
+        this.screeningStart = screeningStart;
+        this.screeningEnd = screeningEnd;
     }
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
-    public String getStatus() { return active ? "Active" : "Cancelled"; }
+
+    // True when not manually cancelled and booking date + screening end time have passed
+    public boolean isWatched() {
+        if (!active || timestamp == null) return false;
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate bkDate = timestamp.toLocalDate();
+        if (bkDate.isBefore(now.toLocalDate())) return true;
+        if (bkDate.isAfter(now.toLocalDate())) return false;
+        LocalTime effEnd;
+        if (screeningEnd != null && screeningStart != null && screeningEnd.isAfter(screeningStart)) {
+            effEnd = screeningEnd;
+        } else if (screeningStart != null) {
+            effEnd = screeningStart.plusHours(2);
+        } else {
+            effEnd = timestamp.toLocalTime().plusHours(2);
+        }
+        return !effEnd.isAfter(now.toLocalTime());
+    }
+
+    public String getStatus() {
+        if (!active) return "Cancelled";
+        return isWatched() ? "Watched" : "Active";
+    }
 
     public long getBookingId() { return bookingId; }
     public void setBookingId(long bookingId) { this.bookingId = bookingId; }

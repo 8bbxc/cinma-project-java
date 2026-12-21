@@ -3,46 +3,18 @@ package com.ycinma.dao;
 import com.ycinma.db.DBConnection;
 import com.ycinma.model.Booking;
 import java.sql.*;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.*;
 
 // Booking & ticket queries
 public class BookingDAO {
-
-    // Auto-deactivate tickets whose booking date + screening end time have passed
-    public int deactivateExpiredBookings() throws SQLException {
-        LocalDateTime now = LocalDateTime.now();
-        java.sql.Date today = java.sql.Date.valueOf(now.toLocalDate());
-        java.sql.Time nowTime = java.sql.Time.valueOf(now.toLocalTime());
-        String sql = "UPDATE public.ticket t SET status = false "
-                + "FROM public.booking b, public.screening s "
-                + "WHERE t.booking_id = b.booking_id "
-                + "  AND t.screening_id = s.screening_id "
-                + "  AND COALESCE(t.status, true) = true "
-                + "  AND b.\"timestamp\" IS NOT NULL "
-                + "  AND (b.\"timestamp\"::date < ? "
-                + "       OR (b.\"timestamp\"::date = ? AND ("
-                + "           CASE WHEN s.end_time IS NOT NULL AND s.start_time IS NOT NULL AND s.end_time > s.start_time "
-                + "                THEN s.end_time "
-                + "                WHEN s.start_time IS NOT NULL "
-                + "                THEN (s.start_time + interval '2 hours')::time "
-                + "                ELSE s.end_time END) <= ?))";
-        Connection c = DBConnection.getConnection();
-        try (PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, today);
-            ps.setDate(2, today);
-            ps.setTime(3, nowTime);
-            return ps.executeUpdate();
-        }
-    }
 
     public List<Booking> getAll() throws SQLException {
         List<Booking> list = new ArrayList<>();
         String sql = "SELECT b.booking_id, COALESCE(b.customer_id, 0) AS customer_id, "
                 + "COALESCE(c.customer_name, 'Walk-in') AS customer_name, "
                 + "COALESCE(b.ticket_id, 0) AS ticket_id, b.total_price, b.\"timestamp\", "
+                + "s.start_time AS scr_start, s.end_time AS scr_end, "
                 + "COALESCE((SELECT bool_or(COALESCE(t2.status, true)) FROM public.ticket t2 WHERE t2.booking_id = b.booking_id), COALESCE(t.status, true)) AS active, "
                 + "m.title AS movie_title, "
                 + "COALESCE((SELECT string_agg(chr(64 + se2.seat_row_alphabet::int) || se2.seat_column_number, ', ' ORDER BY t2.ticket_id) "
@@ -62,6 +34,8 @@ public class BookingDAO {
              ResultSet rs = st.executeQuery(sql)) {
             while (rs.next()) {
                 Timestamp ts = rs.getTimestamp("timestamp");
+                Time sStart = rs.getTime("scr_start");
+                Time sEnd = rs.getTime("scr_end");
                 list.add(new Booking(
                         rs.getLong("booking_id"),
                         rs.getLong("customer_id"),
@@ -72,7 +46,9 @@ public class BookingDAO {
                         rs.getString("snacks"),
                         rs.getDouble("total_price"),
                         ts != null ? ts.toLocalDateTime() : null,
-                        rs.getBoolean("active")
+                        rs.getBoolean("active"),
+                        sStart != null ? sStart.toLocalTime() : null,
+                        sEnd != null ? sEnd.toLocalTime() : null
                 ));
             }
         }

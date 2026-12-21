@@ -2,12 +2,38 @@ package com.ycinma.dao;
 
 import com.ycinma.db.DBConnection;
 import com.ycinma.model.Booking;
+import java.io.*;
 import java.sql.*;
 import java.time.LocalDateTime;
 import java.util.*;
 
-// Booking & ticket queries
+// Booking & ticket queries (supports 3 statuses: Active / Watched / Cancelled)
 public class BookingDAO {
+
+    private static final String STATUS_FILE = "booking_statuses.properties";
+
+    private Properties loadStatusOverrides() {
+        Properties props = new Properties();
+        File f = new File(STATUS_FILE);
+        if (f.exists()) {
+            try (FileInputStream fis = new FileInputStream(f)) {
+                props.load(fis);
+            } catch (IOException ignored) {}
+        }
+        return props;
+    }
+
+    private void saveStatusOverride(long bookingId, String status) {
+        Properties props = loadStatusOverrides();
+        if (status == null || status.isEmpty()) {
+            props.remove(String.valueOf(bookingId));
+        } else {
+            props.setProperty(String.valueOf(bookingId), status);
+        }
+        try (FileOutputStream fos = new FileOutputStream(STATUS_FILE)) {
+            props.store(fos, "YCinema Booking Status Overrides");
+        } catch (IOException ignored) {}
+    }
 
     public List<Booking> getAll() throws SQLException {
         List<Booking> list = new ArrayList<>();
@@ -29,15 +55,18 @@ public class BookingDAO {
                 + "LEFT JOIN public.movie m ON m.movie_id = s.movie_id "
                 + "LEFT JOIN public.seat se ON se.seat_id = t.seat_id "
                 + "ORDER BY b.booking_id ASC";
+        Properties overrides = loadStatusOverrides();
         Connection c = DBConnection.getConnection();
         try (Statement st = c.createStatement();
              ResultSet rs = st.executeQuery(sql)) {
             while (rs.next()) {
+                long bid = rs.getLong("booking_id");
                 Timestamp ts = rs.getTimestamp("timestamp");
                 Time sStart = rs.getTime("scr_start");
                 Time sEnd = rs.getTime("scr_end");
+                String ov = overrides.getProperty(String.valueOf(bid));
                 list.add(new Booking(
-                        rs.getLong("booking_id"),
+                        bid,
                         rs.getLong("customer_id"),
                         rs.getString("customer_name"),
                         rs.getLong("ticket_id"),
@@ -48,7 +77,8 @@ public class BookingDAO {
                         ts != null ? ts.toLocalDateTime() : null,
                         rs.getBoolean("active"),
                         sStart != null ? sStart.toLocalTime() : null,
-                        sEnd != null ? sEnd.toLocalTime() : null
+                        sEnd != null ? sEnd.toLocalTime() : null,
+                        ov
                 ));
             }
         }
@@ -189,13 +219,19 @@ public class BookingDAO {
     }
 
     public void setTicketStatus(long bookingId, boolean active) throws SQLException {
+        setBookingStatus(bookingId, active ? "Active" : "Cancelled");
+    }
+
+    public void setBookingStatus(long bookingId, String status) throws SQLException {
+        boolean dbActive = !"Cancelled".equals(status);
         Connection c = DBConnection.getConnection();
         try (PreparedStatement ps = c.prepareStatement(
                 "UPDATE public.ticket SET status = ? WHERE booking_id = ?")) {
-            ps.setBoolean(1, active);
+            ps.setBoolean(1, dbActive);
             ps.setLong(2, bookingId);
             ps.executeUpdate();
         }
+        saveStatusOverride(bookingId, status);
     }
 
     public void delete(long bookingId) throws SQLException {
@@ -220,6 +256,7 @@ public class BookingDAO {
                 ps.executeUpdate();
             }
             c.commit();
+            saveStatusOverride(bookingId, null);
         } catch (SQLException ex) {
             c.rollback();
             throw ex;

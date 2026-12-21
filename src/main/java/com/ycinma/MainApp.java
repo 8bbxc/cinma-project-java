@@ -1470,31 +1470,39 @@ public class MainApp extends Application {
         };
         refreshStats.run();
 
-        Button btnToggleStatus = new Button("Activate / Cancel");
-        UiTheme.styleLight(btnToggleStatus);
-        Tooltip.install(btnToggleStatus, new Tooltip("Toggle ticket status between Active and Cancelled"));
-        btnToggleStatus.setOnAction(e -> {
+        ComboBox<String> cbStatus = combo(115);
+        cbStatus.setItems(FXCollections.observableArrayList("Active", "Watched", "Cancelled"));
+        cbStatus.setValue("Active");
+        table.getSelectionModel().selectedItemProperty().addListener((o, ov, sel) -> {
+            if (sel != null) cbStatus.setValue(sel.getStatus());
+        });
+
+        Button btnSetStatus = new Button("Set Status");
+        UiTheme.styleSecondary(btnSetStatus);
+        Tooltip.install(btnSetStatus, new Tooltip("Set booking status to Active, Watched, or Cancelled"));
+        btnSetStatus.setOnAction(e -> {
             Booking sel = table.getSelectionModel().getSelectedItem();
             if (sel == null) {
-                showAlert("Select Booking", "Select a booking row to toggle its ticket status.");
+                showAlert("Select Booking", "Select a booking row first to change its status.");
                 return;
             }
-            boolean newActive = !sel.isActive();
-            String verb = newActive ? "Activate" : "Cancel";
-            if (!confirmAction(verb + " Ticket", verb + " ticket(s) for Booking #" + sel.getBookingId() + "?")) return;
-            // Instant real-time UI update (no waiting for network)
-            sel.setActive(newActive);
+            String newStatus = cbStatus.getValue();
+            if (newStatus == null || newStatus.isEmpty()) return;
+            String prevOverride = sel.getStatusOverride();
+            boolean prevActive = sel.isActive();
+            // Instant real-time UI update
+            sel.setStatusOverride(newStatus);
             table.refresh();
             refreshStats.run();
             runBg(() -> {
                 try {
-                    bookingDAO.setTicketStatus(sel.getBookingId(), newActive);
+                    bookingDAO.setBookingStatus(sel.getBookingId(), newStatus);
                     Platform.runLater(refreshSeats);
-                    showToast(newActive ? "Ticket activated!" : "Ticket cancelled & seat freed!");
+                    showToast("Booking #" + sel.getBookingId() + " set to " + newStatus + "!");
                 } catch (Exception ex) {
-                    // Revert if DB fails
                     Platform.runLater(() -> {
-                        sel.setActive(!newActive);
+                        sel.setStatusOverride(prevOverride);
+                        sel.setActive(prevActive);
                         table.refresh();
                         refreshStats.run();
                         showAlert("Error", ex.getMessage());
@@ -1529,7 +1537,7 @@ public class MainApp extends Application {
         row1.setAlignment(Pos.CENTER_LEFT);
         HBox row2 = new HBox(10, cbSnack, spQty, btnAddSnack, btnClearSnack, lblCart);
         row2.setAlignment(Pos.CENTER_LEFT);
-        HBox row3 = new HBox(8, lblSeat, lblTotal, btnBook, btnTicket, btnInvoice, btnToggleStatus, btnDel, tfSearch);
+        HBox row3 = new HBox(8, lblSeat, lblTotal, btnBook, btnTicket, btnInvoice, cbStatus, btnSetStatus, btnDel, tfSearch);
         row3.setAlignment(Pos.CENTER_LEFT);
 
         Label screenDir = new Label("SCREEN");

@@ -3,11 +3,40 @@ package com.ycinma.dao;
 import com.ycinma.db.DBConnection;
 import com.ycinma.model.Booking;
 import java.sql.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.*;
 
 // Booking & ticket queries
 public class BookingDAO {
+
+    // Auto-deactivate tickets whose booking date + screening end time have passed
+    public int deactivateExpiredBookings() throws SQLException {
+        LocalDateTime now = LocalDateTime.now();
+        java.sql.Date today = java.sql.Date.valueOf(now.toLocalDate());
+        java.sql.Time nowTime = java.sql.Time.valueOf(now.toLocalTime());
+        String sql = "UPDATE public.ticket t SET status = false "
+                + "FROM public.booking b, public.screening s "
+                + "WHERE t.booking_id = b.booking_id "
+                + "  AND t.screening_id = s.screening_id "
+                + "  AND COALESCE(t.status, true) = true "
+                + "  AND b.\"timestamp\" IS NOT NULL "
+                + "  AND (b.\"timestamp\"::date < ? "
+                + "       OR (b.\"timestamp\"::date = ? AND ("
+                + "           CASE WHEN s.end_time IS NOT NULL AND s.start_time IS NOT NULL AND s.end_time > s.start_time "
+                + "                THEN s.end_time "
+                + "                WHEN s.start_time IS NOT NULL "
+                + "                THEN (s.start_time + interval '2 hours')::time "
+                + "                ELSE s.end_time END) <= ?))";
+        Connection c = DBConnection.getConnection();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setDate(1, today);
+            ps.setDate(2, today);
+            ps.setTime(3, nowTime);
+            return ps.executeUpdate();
+        }
+    }
 
     public List<Booking> getAll() throws SQLException {
         List<Booking> list = new ArrayList<>();

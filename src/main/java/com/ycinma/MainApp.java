@@ -103,6 +103,8 @@ public class MainApp extends Application {
                 cacheMovies = movieDAO.getAll();
                 cacheScreenings = screeningDAO.getAll();
                 cacheSnacks = snackDAO.getAll();
+                // Auto-deactivate any bookings whose date + screening end time have passed
+                try { bookingDAO.deactivateExpiredBookings(); } catch (Exception ignored) {}
                 cacheBookings = bookingDAO.getAll();
                 cacheHalls = screeningDAO.getHallIds();
             } catch (Exception ignored) {}
@@ -1400,7 +1402,9 @@ public class MainApp extends Application {
                 try {
                     long newId = bookingDAO.createFullBooking(cu.getCustomerId(), sc.getScreeningId(),
                             sc.getHallId(), seatsCopy, unitTicket, cartCopy, finalTotal);
-                    cacheBookings = bookingDAO.getAll();
+                    // Auto-deactivate any bookings whose date + screening end time have passed
+                try { bookingDAO.deactivateExpiredBookings(); } catch (Exception ignored) {}
+                cacheBookings = bookingDAO.getAll();
                     cacheSnacks = snackDAO.getAll();
                     Platform.runLater(() -> {
                         btnBook.setDisable(false);
@@ -1630,7 +1634,9 @@ public class MainApp extends Application {
                 try {
                     customerDAO.update(sel);
                     cacheCustomers = customerDAO.getAll();
-                    cacheBookings = bookingDAO.getAll();
+                    // Auto-deactivate any bookings whose date + screening end time have passed
+                try { bookingDAO.deactivateExpiredBookings(); } catch (Exception ignored) {}
+                cacheBookings = bookingDAO.getAll();
                     Platform.runLater(() -> filterCustomers(table, tfSearch.getText()));
                     showToast("Customer updated!");
                 } catch (Exception ex) {
@@ -1707,6 +1713,8 @@ public class MainApp extends Application {
         UiTheme.styleInput(dpBirth);
         TextField tfShift = field("Shift 08:00");
         tfShift.setPrefWidth(95);
+        TextField tfSalary = field("Salary ($)");
+        tfSalary.setPrefWidth(95);
 
         table.getSelectionModel().selectedItemProperty().addListener((o, ov, sel) -> {
             if (sel != null) {
@@ -1715,6 +1723,7 @@ public class MainApp extends Application {
                 tfAddr.setText(sel.getClerkAddress());
                 if (sel.getClerkBirthDate() != null) dpBirth.setValue(sel.getClerkBirthDate());
                 if (sel.getShift() != null) tfShift.setText(sel.getShift().withSecond(0).toString());
+                tfSalary.setText(String.format("%.2f", sel.getMonthlySalary()));
             }
         });
 
@@ -1733,9 +1742,20 @@ public class MainApp extends Application {
                 showAlert("Validation", "Clerk name is required.");
                 return;
             }
+            Double salaryVal = null;
+            String salTxt = tfSalary.getText().trim();
+            if (!salTxt.isEmpty()) {
+                try {
+                    salaryVal = Double.parseDouble(salTxt);
+                    if (salaryVal < 0) throw new NumberFormatException();
+                } catch (NumberFormatException ex) {
+                    showAlert("Input Error", "Salary must be a valid non-negative number.");
+                    return;
+                }
+            }
             try {
                 Clerk ck = new Clerk(0, tfName.getText().trim(), cbGender.getValue(), tfAddr.getText().trim(),
-                        dpBirth.getValue(), LocalTime.parse(tfShift.getText().trim()));
+                        dpBirth.getValue(), LocalTime.parse(tfShift.getText().trim()), salaryVal);
                 runBg(() -> {
                     try {
                         clerkDAO.insert(ck);
@@ -1756,12 +1776,24 @@ public class MainApp extends Application {
         btnUpdate.setOnAction(e -> {
             Clerk sel = table.getSelectionModel().getSelectedItem();
             if (sel == null) return;
+            Double salaryVal = null;
+            String salTxt = tfSalary.getText().trim();
+            if (!salTxt.isEmpty()) {
+                try {
+                    salaryVal = Double.parseDouble(salTxt);
+                    if (salaryVal < 0) throw new NumberFormatException();
+                } catch (NumberFormatException ex) {
+                    showAlert("Input Error", "Salary must be a valid non-negative number.");
+                    return;
+                }
+            }
             try {
                 sel.setClerkName(tfName.getText().trim());
                 sel.setClerkGender(cbGender.getValue());
                 sel.setClerkAddress(tfAddr.getText().trim());
                 sel.setClerkBirthDate(dpBirth.getValue());
                 sel.setShift(LocalTime.parse(tfShift.getText().trim()));
+                sel.setSalary(salaryVal);
                 runBg(() -> {
                     try {
                         clerkDAO.update(sel);
@@ -1795,10 +1827,10 @@ public class MainApp extends Application {
             }
         });
 
-        HBox form = new HBox(8, tfName, cbGender, tfAddr, dpBirth, tfShift, btnAdd, btnUpdate, btnDel);
+        HBox form = new HBox(8, tfName, cbGender, tfAddr, dpBirth, tfShift, tfSalary, btnAdd, btnUpdate, btnDel);
         VBox.setVgrow(table, Priority.ALWAYS);
         box.getChildren().addAll(
-                helpNote("Manage cinema staff. Shift time (HH:MM) sets Morning / Evening / Night and monthly salary automatically."),
+                helpNote("Manage cinema staff, shifts (HH:MM), and custom monthly salaries ($/mo). Leave Salary empty to use the shift default."),
                 tfSearch, form, table);
         return box;
     }

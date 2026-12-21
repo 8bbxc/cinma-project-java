@@ -11,17 +11,24 @@ public class Clerk {
     private String clerkAddress;
     private LocalDate clerkBirthDate;
     private LocalTime shift;
+    private Double salary;
 
     public Clerk() {}
 
     public Clerk(long clerkId, String clerkName, String clerkGender, String clerkAddress,
                  LocalDate clerkBirthDate, LocalTime shift) {
+        this(clerkId, clerkName, clerkGender, clerkAddress, clerkBirthDate, shift, null);
+    }
+
+    public Clerk(long clerkId, String clerkName, String clerkGender, String clerkAddress,
+                 LocalDate clerkBirthDate, LocalTime shift, Double salary) {
         this.clerkId = clerkId;
         this.clerkName = clerkName;
         this.clerkGender = clerkGender;
         this.clerkAddress = clerkAddress;
         this.clerkBirthDate = clerkBirthDate;
         this.shift = shift;
+        this.salary = salary;
     }
 
     public long getClerkId() { return clerkId; }
@@ -45,7 +52,11 @@ public class Clerk {
         return "Night (" + shift.withSecond(0) + ")";
     }
 
+    public Double getSalary() { return salary; }
+    public void setSalary(Double salary) { this.salary = salary; }
+
     public double getMonthlySalary() {
+        if (salary != null && salary >= 0) return salary;
         if (shift == null) return 750.0;
         int h = shift.getHour();
         if (h >= 6 && h < 14) return 800.0;
